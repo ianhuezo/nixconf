@@ -1,0 +1,7 @@
+{
+  "name": "Frieren",
+  "source": "../../../assets/frieren/frieren-dance.gif",
+  "screen": "HDMI-A-1",
+  "size": [200, 179],
+  "anchors": { "bottom": 96, "right": 120 }
+}

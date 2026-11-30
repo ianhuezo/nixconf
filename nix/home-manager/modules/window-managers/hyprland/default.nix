@@ -159,6 +159,7 @@ in
           "$mod, Q, killactive"
           "$mod, B, exec, qs ipc -p ${quickshellPath} call bar toggleBar"
           "$mod, M, exec, qs ipc -p ${quickshellPath} call screenshots toggleScreenshots"
+          "$mod SHIFT, M, exec, qs ipc -p ${quickshellPath} call mascot toggle"
           "$mod SHIFT, Q, exec,loginctl terminate-user $USER"
           "$mod SHIFT, F, fullscreen"
           "$mod, N, exec, hyprctl dispatch togglefloating"

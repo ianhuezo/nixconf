@@ -8,6 +8,7 @@ import "modules/dashboard"
 import "modules/workspace_preview"
 import "modules/screenshots"
 import "modules/weather"
+import "modules/mascot"
 
 ShellRoot {
     Bar {}
@@ -15,6 +16,7 @@ ShellRoot {
     PreviewPopup {}
     Screenshots {}
     Weather {}
+    Mascots {}
 
     // Initialize ConfigManager service
     QtObject {

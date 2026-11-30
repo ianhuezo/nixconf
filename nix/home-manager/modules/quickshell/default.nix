@@ -11,6 +11,17 @@ let
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
   quickshellPath = /etc/nixos/dotfiles/quickshell;
   hasQuickshell = inputs ? quickshell && inputs.quickshell ? packages.${pkgs.stdenv.hostPlatform.system};
+  mascot3d = pkgs.callPackage ../../../packages/mascot3d { };
+  quickshell = pkgs.symlinkJoin {
+    name = "quickshell-with-mascot3d";
+    paths = [ inputs.quickshell.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for bin in $out/bin/*; do
+        wrapProgram "$bin" --prefix NIXPKGS_QT6_QML_IMPORT_PATH : ${mascot3d}/${pkgs.qt6.qtbase.qtQmlPrefix}
+      done
+    '';
+  };
 in
 {
   options.modules.quickshell = {
@@ -19,7 +30,7 @@ in
 
   config = mkIf (cfg.enable && isLinux && hasQuickshell) {
     home.packages = [
-      inputs.quickshell.packages.${pkgs.stdenv.hostPlatform.system}.default
+      quickshell
       pkgs.qt6.qtbase
       pkgs.qt6.qtdeclarative
       pkgs.qt6.qtsvg
