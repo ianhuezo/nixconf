@@ -6,9 +6,10 @@ import QtQuick
 Singleton {
     id: root
     readonly property string dir: "/tmp/theme-wizard"
-    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath"]
+    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath", "splashQueries"]
     property string imagePath: ""
     property var variants: []
+    property var splashQueries: []
     property int chosen: 0
     property int step: 0
     property string savedPath: ""
@@ -19,6 +20,7 @@ Singleton {
     function pick(path) {
         imagePath = path;
         variants = [];
+        splashQueries = [];
         chosen = 0;
         savedPath = "";
         step = 1;
@@ -35,6 +37,7 @@ Singleton {
 
     onImagePathChanged: Qt.callLater(save)
     onVariantsChanged: Qt.callLater(save)
+    onSplashQueriesChanged: Qt.callLater(save)
     onChosenChanged: Qt.callLater(save)
     onStepChanged: Qt.callLater(save)
     onSavedPathChanged: Qt.callLater(save)

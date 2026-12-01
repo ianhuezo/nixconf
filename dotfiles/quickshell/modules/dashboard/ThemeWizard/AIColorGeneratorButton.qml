@@ -34,6 +34,7 @@ IconButton {
             if (result && result.success) {
                 ThemeDraft.variants = result.variants;
                 ThemeDraft.chosen = 0;
+                ThemeDraft.splashQueries = result.splashQueries;
             }
         });
         if (jobId !== -1) {
