@@ -18,6 +18,8 @@ Item {
     property string location: "Locating…"
     property int weatherCode: 113
     property bool isNight: false
+    property real latitude: NaN
+    property real longitude: NaN
     property date updatedAt: new Date()
     readonly property string weatherKind: kindForCode(weatherCode)
     readonly property string updatedLabel: hasData ? Qt.formatTime(updatedAt, "h:mm AP") : ""
@@ -114,6 +116,8 @@ Item {
                 ? areaName + ", " + regionName
                 : areaName;
             weatherCode = Number(current.weatherCode ?? 113);
+            latitude = Number(area.latitude);
+            longitude = Number(area.longitude);
             // Day/night from the sun cycle at the reported coordinates; the
             // icon-URL night marker is only a fallback (CDN symbol names
             // often lack it, e.g. wsymbol_0004_black_sky_and_moon).
@@ -124,9 +128,161 @@ Item {
             loading = false;
             errorMessage = "";
         } catch (error) {
+            console.warn("Weather: invalid wttr.in response:", error.message, "- trying Open-Meteo");
+            root.startFallback();
+        }
+    }
+
+    function compass(degrees) {
+        const points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+        return points[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
+    }
+
+    function wmoWeather(code) {
+        if (code === 0)
+            return [113, "Clear"];
+        if (code === 1)
+            return [113, "Mainly clear"];
+        if (code === 2)
+            return [116, "Partly cloudy"];
+        if (code === 3)
+            return [122, "Overcast"];
+        if (code === 45 || code === 48)
+            return [248, "Fog"];
+        if (code >= 51 && code <= 55)
+            return [266, "Drizzle"];
+        if (code === 56 || code === 57)
+            return [281, "Freezing drizzle"];
+        if (code === 61)
+            return [296, "Light rain"];
+        if (code === 63)
+            return [302, "Rain"];
+        if (code === 65)
+            return [308, "Heavy rain"];
+        if (code === 66 || code === 67)
+            return [314, "Freezing rain"];
+        if (code === 71)
+            return [326, "Light snow"];
+        if (code === 73)
+            return [332, "Snow"];
+        if (code === 75)
+            return [338, "Heavy snow"];
+        if (code === 77)
+            return [179, "Snow grains"];
+        if (code >= 80 && code <= 82)
+            return [356, "Rain showers"];
+        if (code === 85 || code === 86)
+            return [371, "Snow showers"];
+        if (code === 95)
+            return [386, "Thunderstorm"];
+        if (code === 96 || code === 99)
+            return [389, "Thunderstorm with hail"];
+        return [113, "Current conditions"];
+    }
+
+    function startFallback() {
+        if (Number.isFinite(latitude) && Number.isFinite(longitude))
+            requestForecast();
+        else if (!locationRequest.running)
+            locationRequest.running = true;
+    }
+
+    function requestForecast() {
+        if (forecastRequest.running)
+            return;
+        forecastRequest.command = [
+            "curl", "--fail", "--silent", "--show-error", "--compressed",
+            "--connect-timeout", "5", "--max-time", "12",
+            "https://api.open-meteo.com/v1/forecast?latitude=" + latitude + "&longitude=" + longitude
+                + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m"
+                + "&temperature_unit=fahrenheit&wind_speed_unit=mph"
+        ];
+        forecastRequest.running = true;
+    }
+
+    function applyLocation(payload) {
+        try {
+            const data = JSON.parse(payload);
+            const [lat, lon] = String(data.loc ?? "").split(",").map(Number);
+            if (!Number.isFinite(lat) || !Number.isFinite(lon))
+                throw new Error("missing loc");
+            latitude = lat;
+            longitude = lon;
+            const city = data.city ?? "Current location";
+            location = data.region && data.region !== city ? city + ", " + data.region : city;
+            requestForecast();
+        } catch (error) {
+            fail("location lookup returned " + error.message);
+        }
+    }
+
+    function applyForecast(payload) {
+        try {
+            const current = JSON.parse(payload).current;
+            if (!current)
+                throw new Error("missing current");
+            const [code, text] = wmoWeather(Number(current.weather_code));
+            temperature = String(Math.round(current.temperature_2m));
+            feelsLike = String(Math.round(current.apparent_temperature));
+            windSpeed = String(Math.round(current.wind_speed_10m));
+            windDirection = compass(Number(current.wind_direction_10m));
+            humidity = String(Math.round(current.relative_humidity_2m));
+            description = text;
+            weatherCode = code;
+            isNight = nightAtCoords(latitude, longitude, new Date());
+            updatedAt = new Date();
+            hasData = true;
             loading = false;
-            errorMessage = "Weather data unavailable";
-            console.error("Weather: invalid wttr.in response:", error.message);
+            errorMessage = "";
+        } catch (error) {
+            fail("invalid Open-Meteo response: " + error.message);
+        }
+    }
+
+    function fail(reason) {
+        loading = false;
+        errorMessage = hasData ? "Update delayed" : "Weather unavailable";
+        console.warn("Weather:", reason);
+    }
+
+    Process {
+        id: locationRequest
+        command: [
+            "curl", "--fail", "--silent", "--show-error",
+            "--connect-timeout", "5", "--max-time", "12",
+            "https://ipinfo.io/json"
+        ]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim().length > 0)
+                    root.applyLocation(text);
+            }
+        }
+
+        stderr: StdioCollector {}
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0)
+                root.fail("location lookup failed with exit code " + exitCode);
+        }
+    }
+
+    Process {
+        id: forecastRequest
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim().length > 0)
+                    root.applyForecast(text);
+            }
+        }
+
+        stderr: StdioCollector {}
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0)
+                root.fail("Open-Meteo request failed with exit code " + exitCode);
         }
     }
 
@@ -153,10 +309,8 @@ Item {
         onExited: (exitCode, exitStatus) => {
             root.loading = false;
             if (exitCode !== 0) {
-                root.errorMessage = root.hasData
-                    ? "Update delayed"
-                    : "Unable to reach wttr.in";
-                console.warn("Weather: wttr.in request failed with exit code", exitCode);
+                console.warn("Weather: wttr.in request failed with exit code", exitCode, "- trying Open-Meteo");
+                root.startFallback();
             }
         }
     }
