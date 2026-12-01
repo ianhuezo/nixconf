@@ -64,6 +64,7 @@ function M.apply(palette)
     p[k] = nudge(v)
   end
   require('base16-colorscheme').setup(p)
+  vim.g.colors_name = 'desktop_theme'
   for name, spec in pairs(groups) do
     local hl = vim.tbl_extend('force', {}, spec)
     hl.fg = spec.fg and p['base' .. spec.fg]
