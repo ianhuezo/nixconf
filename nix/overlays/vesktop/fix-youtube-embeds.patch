@@ -1,20 +1,20 @@
 --- a/src/main/main.ts
 +++ b/src/main/main.ts
-@@ -20,6 +20,7 @@
- import { Settings, State } from "./settings";
+@@ -26,6 +26,7 @@ import { Settings, State } from "./settings";
  import { setAsDefaultProtocolClient } from "./utils/setAsDefaultProtocolClient";
+ import { showWindow } from "./utils/showWindow";
  import { isDeckGameMode } from "./utils/steamOS";
 +import { registerYoutubeEmbedRefererHandler } from "./youtubeEmbeds";
  
  console.log("Vesktop v" + app.getVersion());
  
-@@ -120,6 +121,7 @@
+@@ -122,6 +123,7 @@ function init() {
  
          registerScreenShareHandler();
          registerMediaPermissionsHandler();
 +        registerYoutubeEmbedRefererHandler();
- 
-         bootstrap();
+         initKeybinds();
+         initSocket();
  
 --- /dev/null
 +++ b/src/main/youtubeEmbeds.ts
