@@ -14,33 +14,16 @@ Singleton {
     readonly property string environmentRootPath: configPath
     readonly property string homePath: 'Music'
 
-    // Art paths - defaults as fallback, updated by ConfigManager
-    property string splashArtPath: Qt.resolvedUrl(`${assetsRootPath}/frieren/camp-crop.jpg`)
-    property string dashboardAppLauncher: Qt.resolvedUrl(`${assetsRootPath}/frieren/mimic.png`)
-    property string youtubeConverter: Qt.resolvedUrl(`${assetsRootPath}/global/youtube.png`)
-    property string downloadingVideoMP3: Qt.resolvedUrl(`${assetsRootPath}/frieren/fern-pout.gif`)
-    property string themeChooser: Qt.resolvedUrl(`${assetsRootPath}/frieren/lookup.png`)
-
-    // Update from ConfigManager on initialization
-    Component.onCompleted: {
-        updateFromConfig();
+    function asset(key, fallback) {
+        const path = Color.theme.assets?.[key] ?? fallback;
+        return Qt.resolvedUrl(path.startsWith("/") ? path : `${assetsRootPath}/${path}`);
     }
 
-    // Update paths when ConfigManager assets change
-    Connections {
-        target: ConfigManager
-        function onAssetsUpdated() {
-            root.updateFromConfig();
-        }
-    }
-
-    function updateFromConfig() {
-        root.splashArtPath = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.splashArt}`);
-        root.dashboardAppLauncher = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.dashboardAppLauncher}`);
-        root.youtubeConverter = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.youtubeConverter}`);
-        root.downloadingVideoMP3 = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.downloadingVideoMP3}`);
-        root.themeChooser = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.themeChooser}`);
-    }
+    readonly property string splashArtPath: asset("splashArt", "frieren/camp-crop.jpg")
+    readonly property string dashboardAppLauncher: asset("dashboardAppLauncher", "frieren/mimic.png")
+    readonly property string youtubeConverter: asset("youtubeConverter", "global/youtube.png")
+    readonly property string downloadingVideoMP3: asset("downloadingVideoMP3", "frieren/fern-pout.gif")
+    readonly property string themeChooser: asset("themeChooser", "frieren/lookup.png")
 
     function getIconPath(iconName) {
         //for icons that are not from font packages

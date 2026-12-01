@@ -8,9 +8,9 @@ Singleton {
 
     property QtObject radius: QtObject {
         readonly property real none: 0
-        property real sm: 4  // Default fallback
-        property real md: 12  // Default fallback
-        property real lg: 20  // Default fallback
+        readonly property real sm: ShellConf.get("appearance", "radius_sm", 10)
+        readonly property real md: ShellConf.get("appearance", "radius_md", 16)
+        readonly property real lg: ShellConf.get("appearance", "radius_lg", 24)
     }
 
     property var calculateRadius: function (width, height, radiusType) {
@@ -36,9 +36,9 @@ Singleton {
 
     property QtObject font: QtObject {
         // Font families - defaults as fallback
-        property string mono: "JetBrains Mono Nerd Font"
-        property string ui: "Inter"
-        property string display: "Inter"
+        readonly property string mono: ShellConf.get("appearance", "font_mono", "JetBrains Mono Nerd Font")
+        readonly property string ui: ShellConf.get("appearance", "font_ui", "Inter")
+        readonly property string display: ShellConf.get("appearance", "font_display", "Inter")
 
         // Legacy support
         readonly property string family: mono
@@ -63,44 +63,6 @@ Singleton {
         }
     }
 
-    // Update from ConfigManager when config changes
-    Component.onCompleted: {
-        updateFromConfig();
-    }
-
-    Connections {
-        target: ConfigManager
-        function onAppearanceUpdated() {
-            root.updateFromConfig();
-        }
-    }
-
-    function updateFromConfig() {
-        // Update radius
-        radius.sm = ConfigManager.appearance.radius.sm;
-        radius.md = ConfigManager.appearance.radius.md;
-        radius.lg = ConfigManager.appearance.radius.lg;
-
-        // Update fonts
-        font.mono = ConfigManager.appearance.font.mono;
-        font.ui = ConfigManager.appearance.font.ui;
-        font.display = ConfigManager.appearance.font.display;
-
-        // Update font sizes
-        font.size.xs = ConfigManager.appearance.font.size.xs;
-        font.size.sm = ConfigManager.appearance.font.size.sm;
-        font.size.md = ConfigManager.appearance.font.size.md;
-        font.size.lg = ConfigManager.appearance.font.size.lg;
-        font.size.xl = ConfigManager.appearance.font.size.xl;
-        font.size.xxl = ConfigManager.appearance.font.size.xxl;
-
-        // Update font weights
-        font.weight.light = ConfigManager.appearance.font.weight.light;
-        font.weight.regular = ConfigManager.appearance.font.weight.regular;
-        font.weight.medium = ConfigManager.appearance.font.weight.medium;
-        font.weight.semibold = ConfigManager.appearance.font.weight.semibold;
-        font.weight.bold = ConfigManager.appearance.font.weight.bold;
-    }
     readonly property QtObject transitions: QtObject {
         //from soramame ;)
         readonly property list<real> emphasized: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]

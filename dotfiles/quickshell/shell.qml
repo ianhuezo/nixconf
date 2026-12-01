@@ -17,12 +17,4 @@ ShellRoot {
     Screenshots {}
     Weather {}
     Mascots {}
-
-    // Initialize ConfigManager service
-    QtObject {
-        Component.onCompleted: {
-            // Access ConfigManager to trigger initialization
-            ConfigManager.isLoaded;
-        }
-    }
 }
