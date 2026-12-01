@@ -23,8 +23,11 @@ local groups = {
   ['@method'] = { fg = '0D', italic = true },
   ['@variable'] = { fg = '0C' },
   ['@property'] = { fg = '0E' },
-  BufferLineFill = { bg = '00' },
-  BufferLineBackground = { fg = '04', bg = '01' },
+}
+
+local tabs = {
+  fill = { bg = '00' },
+  background = { fg = '04', bg = '01' },
 }
 
 for name, s in pairs({
@@ -48,9 +51,10 @@ for name, s in pairs({
   Duplicate = { '03', '04', { italic = true }, { italic = true } },
   Pick = { '08', '08', { bold = true }, { bold = true } },
 }) do
-  groups['BufferLine' .. name] = vim.tbl_extend('force', { fg = s[1], bg = '01' }, s[4] or {})
-  groups['BufferLine' .. name .. 'Visible'] = groups['BufferLine' .. name]
-  groups['BufferLine' .. name .. 'Selected'] = vim.tbl_extend('force', { fg = s[2], bg = '00' }, s[3] or {})
+  local key = name:gsub('%u', '_%0'):sub(2):lower()
+  tabs[key] = vim.tbl_extend('force', { fg = s[1], bg = '01' }, s[4] or {})
+  tabs[key .. '_visible'] = tabs[key]
+  tabs[key .. '_selected'] = vim.tbl_extend('force', { fg = s[2], bg = '00' }, s[3] or {})
 end
 
 local function nudge(hex)
@@ -63,17 +67,25 @@ function M.apply(palette)
   for k, v in pairs(palette) do
     p[k] = nudge(v)
   end
-  require('base16-colorscheme').setup(p)
-  vim.g.colors_name = 'desktop_theme'
-  for name, spec in pairs(groups) do
+  local function resolve(spec)
     local hl = vim.tbl_extend('force', {}, spec)
     hl.fg = spec.fg and p['base' .. spec.fg]
     hl.bg = spec.bg and p['base' .. spec.bg]
-    vim.api.nvim_set_hl(0, name, hl)
+    return hl
   end
-  if pcall(require, 'lualine') then
-    require('lualine').setup()
+  require('base16-colorscheme').setup(p)
+  vim.g.colors_name = 'desktop_theme'
+  for name, spec in pairs(groups) do
+    vim.api.nvim_set_hl(0, name, resolve(spec))
   end
+  local ok, bufferline = pcall(require, 'bufferline.config')
+  if ok and bufferline.get() then
+    bufferline.get().user.highlights = vim.tbl_map(resolve, tabs)
+    for _, name in ipairs(vim.fn.getcompletion('BufferLine', 'highlight')) do
+      vim.api.nvim_set_hl(0, name, {})
+    end
+  end
+  vim.api.nvim_exec_autocmds('ColorScheme', { pattern = 'desktop_theme' })
 end
 
 function M.load()
