@@ -441,6 +441,12 @@ in
             show_close_icon = true;
             persist_buffer_sort = true;
             show_tab_indicators = true;
+            tab_size = 0;
+            custom_areas.left.__raw = ''
+              function()
+                return { { text = string.rep(" ", vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff) } }
+              end
+            '';
           };
         };
       };
