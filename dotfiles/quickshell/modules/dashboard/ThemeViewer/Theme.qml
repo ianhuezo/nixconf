@@ -80,7 +80,6 @@ Item {
                             tooltip: "Click: Save Now" + "\n" + "Hold: Queue Save"
                             disabled: root.aiGeneratedTheme == null && generateColors.queuedJob == null
                             property var jsonData: root.aiGeneratedTheme
-                            property string filePath: ""
                             property string savedThemePath: ""
 
                             // Job queueing support
@@ -89,20 +88,15 @@ Item {
                             property var queuedJob: null
                             property string lastJobId: ""
 
-                            loading: saveJsonToLocation.running || queuedJob !== null
+                            loading: queuedJob !== null
 
                             onClicked: {
-                                if (!jsonData) {
+                                if (!jsonData)
                                     return;
-                                }
-                                // Immediate execution - add wallpaper to JSON before saving
-                                let jsonToSave = root.aiGeneratedTheme;
-                                if (root.imagePath && root.imagePath.length > 0) {
-                                    jsonToSave = Object.assign({}, root.aiGeneratedTheme);
-                                    jsonToSave.wallpaper = root.imagePath;
-                                }
-                                saveJsonToLocation.json = jsonToSave;
-                                saveJsonToLocation.running = true;
+                                Jobs.JobManager.enqueueJob("SaveAIColorFile", [root.aiGeneratedTheme, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", result => {
+                                    if (result && result.success)
+                                        saveJsonButton.savedThemePath = result.filePath;
+                                });
                             }
 
                             onPressHeld: {
@@ -127,54 +121,6 @@ Item {
                                     saveJsonButton.queuedJob = jobId;
                                     saveJsonButton.lastJobId = jobId;
                                     console.log("Save job queued:", jobId, "depends on:", dependsOn);
-                                }
-                            }
-
-                            Process {
-                                id: saveJsonToLocation
-                                property var json: null
-                                property string filePath: "/etc/nixos/nix/themes"
-                                signal error(string message)
-                                function jsonToNix(obj, indent = 0) {
-                                    const spaces = "  ".repeat(indent);
-                                    const lines = [];
-
-                                    for (const [key, value] of Object.entries(obj)) {
-                                        if (typeof value === "object" && value !== null) {
-                                            lines.push(`${spaces}${key} = ${jsonToNix(value, indent + 1)};`);
-                                        } else {
-                                            lines.push(`${spaces}${key} = ${JSON.stringify(value)};`);
-                                        }
-                                    }
-
-                                    const closingSpaces = indent > 0 ? "  ".repeat(indent - 1) : "";
-                                    return `{\n${lines.join("\n")}\n${closingSpaces}}`;
-                                }
-                                command: {
-                                    if (!json) {
-                                        error("no json provided");
-                                        return []; // no-op command
-                                    }
-                                    if (filePath.length == 0) {
-                                        error("filePath was not provided");
-                                        return [];
-                                    }
-                                    const folderName = json["slug"];
-                                    if (!folderName) {
-                                        error("The slug was not found, so file name was not created");
-                                        return [];
-                                    }
-                                    const nixString = jsonToNix(json, 2);
-                                    const builtCommand = `mkdir -p ${filePath}/${folderName} && echo '${nixString}' > ${filePath}/${folderName}/default.nix`;
-                                    return ["sh", "-c", builtCommand];
-                                }
-                                onExited: (code, status) => {
-                                    if (code === 0 && json) {
-                                        const folderName = json["slug"];
-                                        if (folderName) {
-                                            saveJsonButton.savedThemePath = `${filePath}/${folderName}/default.nix`;
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -202,15 +148,8 @@ Item {
                             stateActiveColor: Color.palette.base0B
 
                             onClicked: {
-                                // Immediate execution (old behavior)
-                                if (saveJsonButton.savedThemePath.length > 0) {
-                                    Color.loadTheme(saveJsonButton.savedThemePath);
-
-                                    // Also apply wallpaper if one is selected
-                                    if (root.imagePath.length > 0) {
-                                        Swww.updateWallpaper(root.imagePath);
-                                    }
-                                }
+                                if (saveJsonButton.savedThemePath.length > 0)
+                                    Color.applyTheme(saveJsonButton.savedThemePath.split("/").slice(-2)[0], root.imagePath);
                             }
 
                             onPressHeld: {

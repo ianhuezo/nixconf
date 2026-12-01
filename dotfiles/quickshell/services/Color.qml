@@ -2,7 +2,6 @@ pragma Singleton
 import Quickshell
 import QtQuick
 import Quickshell.Io
-import "root:/libs/nix/nix.js" as NixUtil
 
 Singleton {
     id: root
@@ -10,11 +9,32 @@ Singleton {
     property var theme: ({})
 
     Component.onCompleted: {
-        themeFile.path = "/etc/nixos/nix/themes/active.nix";
-        themeFile.reload();
-        const slug = themeFile.text().match(/^import\s+\.\/([\w-]+)/m)?.[1] ?? "dark-ethereal";
-        if (loadTheme(`/etc/nixos/nix/themes/${slug}/default.nix`) && theme.wallpaper)
+        const slug = activeFile.text().match(/\.\/([\w-]+)\/theme\.json/)?.[1] ?? "dark-ethereal";
+        if (loadTheme(`/etc/nixos/nix/themes/${slug}/theme.json`) && theme.wallpaper)
             Swww.updateWallpaper(theme.wallpaper);
+    }
+
+    function applyTheme(slug, wallpaper) {
+        if (!loadTheme(`/etc/nixos/nix/themes/${slug}/theme.json`))
+            return false;
+        activeFile.setText(activeFile.text().replace(/\.\/[\w-]+\/theme\.json/, `./${slug}/theme.json`));
+        if (wallpaper || theme.wallpaper)
+            Swww.updateWallpaper(wallpaper || theme.wallpaper);
+        return true;
+    }
+
+    FileView {
+        id: activeFile
+        path: "/etc/nixos/nix/themes/active.nix"
+        blockAllReads: true
+    }
+
+    IpcHandler {
+        target: "theme"
+
+        function apply(slug: string): string {
+            return root.applyTheme(slug, "") ? root.theme.name : "failed to load " + slug;
+        }
     }
 
     // Store original colors for fallback
@@ -164,18 +184,16 @@ Singleton {
 
             if (!fileContent) {
                 console.warn("Failed to load theme file:", path);
-                resetToDefault();
                 return false;
             }
 
             // Parse JSON
-            let themeData = NixUtil.nixToJson(fileContent);
+            let themeData = JSON.parse(fileContent);
             console.log("Parsed theme data:", JSON.stringify(themeData, null, 2));
 
             // Validate that it's a proper theme object
             if (!themeData.palette) {
                 console.warn("Invalid theme format: missing 'palette' object");
-                resetToDefault();
                 return false;
             }
 
@@ -211,7 +229,6 @@ Singleton {
             return true;
         } catch (error) {
             console.error("Error loading theme:", error.message);
-            resetToDefault();
             return false;
         }
     }
@@ -260,15 +277,5 @@ Singleton {
         var bLinear = srgbToLinear(b);
 
         return 0.2126 * rLinear + 0.7152 * gLinear + 0.0722 * bLinear;
-    }
-
-    function resetToDefault(): void {
-        let baseKeys = ["base00", "base01", "base02", "base03", "base04", "base05", "base06", "base07", "base08", "base09", "base0A", "base0B", "base0C", "base0D", "base0E", "base0F"];
-
-        for (let i = 0; i < baseKeys.length; i++) {
-            let key = baseKeys[i];
-            palette[key] = defaultPalette[key];
-        }
-        console.log("Theme reset to default");
     }
 }
