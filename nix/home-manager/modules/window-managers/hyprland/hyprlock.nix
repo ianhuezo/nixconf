@@ -22,10 +22,12 @@ in
     programs.hyprlock = {
       enable = true;
       extraConfig = ''
+              source = ${config.xdg.configHome}/hypr/hyprlock-theme.conf
+
               # BACKGROUND
               background {
                   monitor =
-                  path = ${config.home.homeDirectory}/Pictures/frieren.png
+                  path = $wallpaper
                   blur_size = 0
                   blur_passes = 1
                   noise = 0.0117
@@ -51,10 +53,10 @@ in
                   dots_spacing = 0.64 # Scale of dots' absolute size, 0.0 - 1.0
                   dots_center = true
                   outer_color = rgba(0, 0, 0, 0)
-                  inner_color = rgba(0, 0, 0, 0.5)
-                  font_color = rgb(200, 200, 200)
+                  inner_color = $field
+                  font_color = $text
                   fade_on_empty = true
-                  placeholder_text = <i><span foreground="##cdd6f4">Password...</span></i>
+                  placeholder_text = <i>Password...</i>
                   hide_input = false
                   position = 0, 80
                   halign = center
@@ -65,7 +67,7 @@ in
               label {
                   monitor =
                   text = cmd[update:1000] echo "<b><big> $(date +"%-H:%M:%S") </big></b>"
-                  color = rgba(255, 255, 255, 0.6)
+                  color = $text
                   font_size = 100
                   font_family = JetBrains Mono Nerd Font
                   position = 0, 90
@@ -76,7 +78,7 @@ in
               label {
                 monitor =
                 text = cmd[update:18000000] echo "<b> $(date +"%A, %-d %B %Y") </b>"
-                color = rgba(255,255,255,0.6)
+                color = $text
                 font_size = 36
                 font_family = JetBrains Mono Nerd Font
 
@@ -89,19 +91,26 @@ in
               label {
                   monitor =
                   text = Greetings, Ian 
-                  color = rgba(255, 255, 255, 0.8)
+                  color = $text
                   font_size = 24
                   font_family = JetBrains Mono Nerd Font Mono
                   position = 0, 30
         	        shadow_passes = 1
         	        shadow_boost = 1.2
         	        shadow_size = 3
-        	        shadow_color = rgb(${config.colorScheme.palette.base00})
+        	        shadow_color = $shadow
                   halign = center
                   valign = bottom
               }
       '';
     };
+    home.activation.hyprlockTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      [ -e ${config.xdg.configHome}/hypr/hyprlock-theme.conf ] || printf '%s\n' \
+        '$wallpaper = ${config.home.homeDirectory}/Pictures/frieren.png' \
+        '$text = rgba(${config.colorScheme.palette.base05}cc)' \
+        '$field = rgba(${config.colorScheme.palette.base00}80)' \
+        '$shadow = rgb(${config.colorScheme.palette.base00})' > ${config.xdg.configHome}/hypr/hyprlock-theme.conf
+    '';
 
   };
 }
