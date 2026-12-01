@@ -139,7 +139,8 @@ Item {
 
             Image {
                 anchors.fill: parent
-                mipmap: true
+                asynchronous: true
+                sourceSize: Qt.size(width, height)
                 fillMode: Image.PreserveAspectCrop
                 source: root.imagePath || Color.theme.wallpaper || ""
                 opacity: root.imagePath ? 1 : 0.35
