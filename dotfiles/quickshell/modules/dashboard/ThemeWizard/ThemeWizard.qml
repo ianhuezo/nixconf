@@ -41,7 +41,7 @@ Item {
                 const points = [];
                 for (let i = 0; i <= 24; i++) {
                     const x = leftEdge + fillWidth * i / 24;
-                    points.push(Qt.point(x, surface + amp * Math.sin(x / 4 + (leftEdge + rightEdge) / 9)));
+                    points.push(Qt.point(x, surface + amp * Math.sin(x / 6 + (leftEdge + rightEdge) / 40)));
                 }
                 points.push(Qt.point(rightEdge, height), Qt.point(leftEdge, height));
                 return points;
