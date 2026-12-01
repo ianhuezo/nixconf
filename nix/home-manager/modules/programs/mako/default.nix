@@ -28,7 +28,11 @@ in
         padding=10,5,10,5
         border-color=#${config.colorScheme.palette.base0C}
         border-size=2
+        include=~/.config/mako/colors.conf
       '';
     };
+    home.activation.makoColors = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      [ -e ${config.xdg.configHome}/mako/colors.conf ] || touch ${config.xdg.configHome}/mako/colors.conf
+    '';
   };
 }

@@ -105,50 +105,23 @@ Singleton {
     function loadTheme(path: string): bool {
         console.log("loadTheme() called with path:", path);
         try {
-            // Set the path and force reload to avoid caching
             themeFile.path = Qt.resolvedUrl(path);
-            themeFile.reload();  // Force fresh read of the file
-            let fileContent = themeFile.text();
-            console.log("File content length:", fileContent ? fileContent.length : 0);
-
-            if (!fileContent) {
-                console.warn("Failed to load theme file:", path);
-                return false;
-            }
-
-            // Parse JSON
-            let themeData = JSON.parse(fileContent);
-            console.log("Parsed theme data:", JSON.stringify(themeData, null, 2));
-
-            // Validate that it's a proper theme object
+            themeFile.reload();
+            const themeData = JSON.parse(themeFile.text() || "{}");
             if (!themeData.palette) {
-                console.warn("Invalid theme format: missing 'palette' object");
+                console.warn("Invalid or missing theme:", path);
                 return false;
             }
-
             root.theme = themeData;
-            // Apply colors using EXPLICIT keys instead of Object.keys()
-            let newPalette = themeData.palette;
-            console.log("About to apply palette - first color base00:", newPalette.base00);
             for (const key of baseKeys)
-                palette[key] = newPalette[key] ?? newPalette[base24Fallback[key]] ?? palette[key];
-
+                palette[key] = themeData.palette[key] ?? themeData.palette[base24Fallback[key]] ?? palette[key];
             console.log("Theme loaded successfully:", path);
-            console.log("New palette base00:", palette.base00.toString(), "base0D:", palette.base0D.toString());
-            console.log("Triggering color updates for all services...");
-
-            // Trigger color updates for all services after palette changes propagate
             Qt.callLater(() => {
                 Kitty.updateColors();
-                console.log("Kitty update triggered");
-                // Mako.updateColors();
-                // console.log("Mako update triggered");
+                Mako.updateColors();
                 Hyprland.updateColors();
-                console.log("Hyprland update triggered");
                 Neovim.updateColors();
-                console.log("Neovim update triggered");
             });
-
             return true;
         } catch (error) {
             console.error("Error loading theme:", error.message);
