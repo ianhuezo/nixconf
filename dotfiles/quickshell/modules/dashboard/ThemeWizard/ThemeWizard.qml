@@ -250,6 +250,11 @@ Item {
                 AIColorGeneratorButton {
                     id: generateColors
                     wallpaperPath: root.imagePath
+                    onPressHeld: Qt.callLater(() => {
+                        const save = Jobs.JobManager.enqueueJob("SaveAIColorFile", [null, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", null, generateColors.lastJobId);
+                        if (save !== -1)
+                            Jobs.JobManager.enqueueJob("ApplyAIColor", ["", root.imagePath], "ai-color-apply", null, save);
+                    })
                     toolTipContainer: root
                     onColorsGenerated: list => {
                         root.variants = list;
@@ -275,33 +280,14 @@ Item {
                     iconSize: 26
                     toolTipContainer: root
                     iconColor: Color.palette.base04
-                    tooltip: "Click: Save Now" + "\n" + "Hold: Queue Save"
-                    disabled: root.aiGeneratedTheme == null && generateColors.queuedJob == null
+                    tooltip: "Save the chosen variant"
+                    disabled: root.aiGeneratedTheme == null
                     property string savedThemePath: ""
-                    pressHoldEnabled: true
-                    pressHoldDuration: 800
-                    property var queuedJob: null
-                    property string lastJobId: ""
-                    loading: queuedJob !== null
 
-                    function saved(result) {
+                    onClicked: Jobs.JobManager.enqueueJob("SaveAIColorFile", [root.aiGeneratedTheme, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", result => {
                         if (result && result.success)
                             savedThemePath = result.filePath;
-                        queuedJob = null;
-                    }
-
-                    onClicked: {
-                        if (root.aiGeneratedTheme)
-                            Jobs.JobManager.enqueueJob("SaveAIColorFile", [root.aiGeneratedTheme, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", saved);
-                    }
-
-                    onPressHeld: {
-                        const jobId = Jobs.JobManager.enqueueJob("SaveAIColorFile", [null, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", saved, generateColors.lastJobId || "");
-                        if (jobId !== -1) {
-                            queuedJob = jobId;
-                            lastJobId = jobId;
-                        }
-                    }
+                    })
                 }
 
                 IconButton {
@@ -310,26 +296,12 @@ Item {
                     iconSize: 26
                     toolTipContainer: root
                     iconColor: Color.palette.base0B
-                    tooltip: "Click: Apply Now" + "\n" + "Hold: Queue Apply"
-                    disabled: saveJsonButton.savedThemePath.length === 0 && saveJsonButton.queuedJob == null
-                    pressHoldEnabled: true
-                    pressHoldDuration: 800
-                    property var queuedJob: null
-                    loading: queuedJob !== null
+                    tooltip: "Apply the saved theme"
+                    disabled: saveJsonButton.savedThemePath.length === 0
                     active: saveJsonButton.savedThemePath.length > 0
                     stateEffectType: "glow"
                     stateActiveColor: Color.palette.base0B
-
-                    onClicked: {
-                        if (saveJsonButton.savedThemePath.length > 0)
-                            Color.applyTheme(saveJsonButton.savedThemePath.split("/").slice(-2)[0], root.imagePath);
-                    }
-
-                    onPressHeld: {
-                        const jobId = Jobs.JobManager.enqueueJob("ApplyAIColor", ["", root.imagePath], "ai-color-apply", () => queuedJob = null, saveJsonButton.lastJobId || "");
-                        if (jobId !== -1)
-                            queuedJob = jobId;
-                    }
+                    onClicked: Color.applyTheme(saveJsonButton.savedThemePath.split("/").slice(-2)[0], root.imagePath)
                 }
 
                 Text {

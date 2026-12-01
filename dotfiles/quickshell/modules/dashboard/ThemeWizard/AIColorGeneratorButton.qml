@@ -7,7 +7,7 @@ IconButton {
     id: root
     iconText: "✨"
 
-    tooltip: "Click: Generate Now" + "\n" + "Hold: Queue Generation"
+    tooltip: "Click: generate 3 variants to choose from" + "\n" + "Hold: generate, save and apply the first one"
     property string wallpaperPath: ""
     loading: queuedJob !== null
     disabled: queuedJob !== null
@@ -32,6 +32,8 @@ IconButton {
             return;
         }
         const jobId = Jobs.JobManager.enqueueJob("GenerateAIColor", [wallpaperPath], "ai-color-gen", result => {
+            if (!root)
+                return;
             if (result && result.success)
                 root.colorsGenerated(result.variants);
             root.queuedJob = null;
