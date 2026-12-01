@@ -9,42 +9,39 @@ IconButton {
 
     tooltip: "Click: generate 3 variants to choose from" + "\n" + "Hold: generate, save and apply the first one"
     property string wallpaperPath: ""
-    loading: queuedJob !== null
-    disabled: queuedJob !== null
-    signal colorsGenerated(var json)
+    loading: ThemeDraft.generating
+    disabled: ThemeDraft.generating
 
     pressHoldEnabled: true
     pressHoldDuration: 800
-    property var queuedJob: null
     property string lastJobId: ""
 
     loadingEffectType: "gradient"
     loadingPrimaryColor: Color.palette.base09
     loadingSecondaryColor: Qt.rgba(Color.palette.base09.r, Color.palette.base09.g, Color.palette.base09.b, 0.1)
 
-    active: wallpaperPath.length > 0 && queuedJob === null
+    active: wallpaperPath.length > 0 && !ThemeDraft.generating
     stateEffectType: "glow"
     stateActiveColor: Color.palette.base09
 
-    function generate(chain) {
+    function generate() {
         if (wallpaperPath.length == 0) {
             console.error("A path must be provided to generate a wallpaper color configuration");
             return;
         }
         const jobId = Jobs.JobManager.enqueueJob("GenerateAIColor", [wallpaperPath], "ai-color-gen", result => {
-            if (!root)
-                return;
-            if (result && result.success)
-                root.colorsGenerated(result.variants);
-            root.queuedJob = null;
+            ThemeDraft.generating = false;
+            if (result && result.success) {
+                ThemeDraft.variants = result.variants;
+                ThemeDraft.chosen = 0;
+            }
         });
         if (jobId !== -1) {
-            root.queuedJob = jobId;
-            if (chain)
-                root.lastJobId = jobId;
+            ThemeDraft.generating = true;
+            lastJobId = jobId;
         }
     }
 
-    onClicked: generate(false)
-    onPressHeld: generate(true)
+    onClicked: generate()
+    onPressHeld: generate()
 }

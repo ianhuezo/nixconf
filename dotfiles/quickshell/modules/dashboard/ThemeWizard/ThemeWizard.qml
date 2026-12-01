@@ -10,19 +10,8 @@ Item {
     id: root
     anchors.fill: parent
     signal folderOpen(bool isOpen)
-    property string imagePath: ""
-    property var paletteData: Color.paletteData
-    property var aiGeneratedTheme: null
-    property var variants: []
-    property int chosen: 0
-    property int step: 0
+    readonly property var paletteData: ThemeDraft.theme ? Color.convertPaletteToArray(ThemeDraft.theme.palette) : Color.paletteData
     readonly property var steps: ["Wallpaper", "Palette", "Apply"]
-
-    function choose(i) {
-        chosen = i;
-        aiGeneratedTheme = variants[i];
-        paletteData = Color.convertPaletteToArray(variants[i].palette);
-    }
 
     Column {
         id: content
@@ -39,15 +28,15 @@ Item {
 
                 Text {
                     text: (index + 1) + "  " + modelData
-                    color: index === root.step ? Color.palette.base0D : Color.palette.base04
+                    color: index === ThemeDraft.step ? Color.palette.base0D : Color.palette.base04
                     font.family: AppearanceConfig.font.ui
                     font.pixelSize: AppearanceConfig.font.size.sm
-                    font.bold: index === root.step
+                    font.bold: index === ThemeDraft.step
 
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.step = index
+                        onClicked: ThemeDraft.step = index
                     }
                 }
             }
@@ -142,13 +131,13 @@ Item {
                 asynchronous: true
                 sourceSize: Qt.size(width, height)
                 fillMode: Image.PreserveAspectCrop
-                source: root.imagePath || Color.theme.wallpaper || ""
-                opacity: root.imagePath ? 1 : 0.35
+                source: ThemeDraft.imagePath || Color.theme.wallpaper || ""
+                opacity: ThemeDraft.imagePath ? 1 : 0.35
             }
 
             Text {
                 anchors.centerIn: parent
-                visible: !root.imagePath
+                visible: !ThemeDraft.imagePath
                 text: "Pick a wallpaper to start"
                 color: Color.palette.base05
                 font.family: AppearanceConfig.font.ui
@@ -156,7 +145,7 @@ Item {
             }
 
             Column {
-                visible: root.step === 1 && root.variants.length > 0
+                visible: ThemeDraft.step === 1 && ThemeDraft.variants.length > 0
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
@@ -164,14 +153,14 @@ Item {
                 spacing: 6
 
                 Repeater {
-                    model: root.variants
+                    model: ThemeDraft.variants
 
                     Rectangle {
                         width: parent.width
                         height: 30
                         radius: 6
                         color: Qt.rgba(Color.palette.base01.r, Color.palette.base01.g, Color.palette.base01.b, 0.85)
-                        border.width: index === root.chosen ? 2 : 0
+                        border.width: index === ThemeDraft.chosen ? 2 : 0
                         border.color: Color.palette.base0D
 
                         Row {
@@ -211,7 +200,7 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.choose(index)
+                            onClicked: ThemeDraft.chosen = index
                         }
                     }
                 }
@@ -221,7 +210,7 @@ Item {
         StackLayout {
             width: parent.width
             height: 48
-            currentIndex: root.step
+            currentIndex: ThemeDraft.step
 
             Row {
                 spacing: 16
@@ -230,15 +219,12 @@ Item {
                     id: folderButton
                     toolTipContainer: root
                     onOpened: flag => root.folderOpen(flag)
-                    onPathAdded: path => {
-                        root.imagePath = path;
-                        root.step = 1;
-                    }
+                    onPathAdded: path => ThemeDraft.pick(path)
                 }
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.imagePath ? root.imagePath.split("/").pop() : "Choose an image from your files"
+                    text: ThemeDraft.imagePath ? ThemeDraft.imagePath.split("/").pop() : "Choose an image from your files"
                     color: Color.palette.base04
                     font.family: AppearanceConfig.font.ui
                     font.pixelSize: AppearanceConfig.font.size.sm
@@ -250,22 +236,21 @@ Item {
 
                 AIColorGeneratorButton {
                     id: generateColors
-                    wallpaperPath: root.imagePath
+                    wallpaperPath: ThemeDraft.imagePath
                     onPressHeld: Qt.callLater(() => {
-                        const save = Jobs.JobManager.enqueueJob("SaveAIColorFile", [null, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", null, generateColors.lastJobId);
+                        const save = Jobs.JobManager.enqueueJob("SaveAIColorFile", [null, "/etc/nixos/nix/themes", ThemeDraft.imagePath], "ai-color-save", result => {
+                            if (result && result.success)
+                                ThemeDraft.savedPath = result.filePath;
+                        }, generateColors.lastJobId);
                         if (save !== -1)
-                            Jobs.JobManager.enqueueJob("ApplyAIColor", ["", root.imagePath], "ai-color-apply", null, save);
+                            Jobs.JobManager.enqueueJob("ApplyAIColor", ["", ThemeDraft.imagePath], "ai-color-apply", null, save);
                     })
                     toolTipContainer: root
-                    onColorsGenerated: list => {
-                        root.variants = list;
-                        root.choose(0);
-                    }
                 }
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.aiGeneratedTheme ? `${root.aiGeneratedTheme.name} (${root.aiGeneratedTheme.variant})` : generateColors.queuedJob ? "Claude is reading the wallpaper..." : root.imagePath ? "Generate a palette from this wallpaper" : "Pick a wallpaper first"
+                    text: ThemeDraft.theme ? `${ThemeDraft.theme.name} (${ThemeDraft.theme.variant})` : ThemeDraft.generating ? "Claude is reading the wallpaper..." : ThemeDraft.imagePath ? "Generate a palette from this wallpaper" : "Pick a wallpaper first"
                     color: Color.palette.base04
                     font.family: AppearanceConfig.font.ui
                     font.pixelSize: AppearanceConfig.font.size.sm
@@ -282,12 +267,11 @@ Item {
                     toolTipContainer: root
                     iconColor: Color.palette.base04
                     tooltip: "Save the chosen variant"
-                    disabled: root.aiGeneratedTheme == null
-                    property string savedThemePath: ""
+                    disabled: ThemeDraft.theme == null
 
-                    onClicked: Jobs.JobManager.enqueueJob("SaveAIColorFile", [root.aiGeneratedTheme, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", result => {
+                    onClicked: Jobs.JobManager.enqueueJob("SaveAIColorFile", [ThemeDraft.theme, "/etc/nixos/nix/themes", ThemeDraft.imagePath], "ai-color-save", result => {
                         if (result && result.success)
-                            savedThemePath = result.filePath;
+                            ThemeDraft.savedPath = result.filePath;
                     })
                 }
 
@@ -298,11 +282,11 @@ Item {
                     toolTipContainer: root
                     iconColor: Color.palette.base0B
                     tooltip: "Apply the saved theme"
-                    disabled: saveJsonButton.savedThemePath.length === 0
-                    active: saveJsonButton.savedThemePath.length > 0
+                    disabled: ThemeDraft.savedPath.length === 0
+                    active: ThemeDraft.savedPath.length > 0
                     stateEffectType: "glow"
                     stateActiveColor: Color.palette.base0B
-                    onClicked: Color.applyTheme(saveJsonButton.savedThemePath.split("/").slice(-2)[0], root.imagePath)
+                    onClicked: Color.applyTheme(ThemeDraft.savedPath.split("/").slice(-2)[0], ThemeDraft.imagePath)
                 }
 
                 Text {
