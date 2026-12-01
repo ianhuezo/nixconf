@@ -7,10 +7,13 @@ import "root:/libs/nix/nix.js" as NixUtil
 Singleton {
     id: root
 
+    property var theme: ({})
+
     Component.onCompleted: {
-        // Try to load theme from a default location or config
-        let themePath = "/etc/nixos/nix/themes/dark-ethereal/default.nix";
-        loadTheme(themePath);
+        themeFile.path = "/etc/nixos/nix/themes/active.nix";
+        themeFile.reload();
+        const slug = themeFile.text().match(/^import\s+\.\/([\w-]+)/m)?.[1] ?? "dark-ethereal";
+        loadTheme(`/etc/nixos/nix/themes/${slug}/default.nix`);
     }
 
     // Store original colors for fallback
@@ -175,6 +178,7 @@ Singleton {
                 return false;
             }
 
+            root.theme = themeData;
             // Apply colors using EXPLICIT keys instead of Object.keys()
             let newPalette = themeData.palette;
             console.log("About to apply palette - first color base00:", newPalette.base00);
