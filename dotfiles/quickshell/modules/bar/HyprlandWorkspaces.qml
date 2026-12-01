@@ -54,55 +54,30 @@ Column {
                 width: 20
                 height: 20
                 color: "transparent"
-                transformOrigin: Item.Top
+                transformOrigin: Color.theme.workspaces?.pivot === "center" ? Item.Center : Item.Top
 
                 Component.onCompleted: {
                     workspaceRow.registerSwingAnimation(index, swingAnimation);
                 }
 
-                // Inactive workspace icon (always rendered to show the base icon)
                 Image {
-                    id: inactiveLampIcon
+                    id: lampIcon
+                    readonly property bool on: (index + 1) === activeWsId
+                    readonly property string off: Color.theme.workspaces?.iconOff ?? ""
                     anchors.centerIn: parent
-                    sourceSize.width: parent.width * 1.5
-                    sourceSize.height: parent.height * 1.5
+                    sourceSize: Qt.size(parent.width * 1.5, parent.height * 1.5)
                     fillMode: Image.PreserveAspectFit
                     mipmap: true
-                    source: FileConfig.icons.workspace
-                    visible: (index + 1) !== activeWsId
+                    source: on || !off ? (Color.theme.workspaces?.icon ?? FileConfig.icons.workspace) : off
                     layer.enabled: true
                     layer.effect: MultiEffect {
-                        colorization: 1
-                        colorizationColor: Color.palette.base08
-                        shadowEnabled: true
-                        shadowColor: Color.palette.base08
-                        shadowHorizontalOffset: 0
-                        shadowVerticalOffset: 0
-                        shadowBlur: 0.5
-                        shadowOpacity: 0.5
-                    }
-                }
-
-                // Active workspace icon
-                Image {
-                    id: activeLampIcon
-                    anchors.centerIn: parent
-                    sourceSize.width: parent.width * 1.5
-                    sourceSize.height: parent.height * 1.5
-                    fillMode: Image.PreserveAspectFit
-                    mipmap: true
-                    source: FileConfig.icons.workspace
-                    visible: (index + 1) === activeWsId
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        blur: 0.2
-                        blurMax: 8
-                        brightness: 0.1
-                        shadowEnabled: true
-                        shadowColor: Color.palette.base09
-                        shadowHorizontalOffset: 0
-                        shadowVerticalOffset: 0
-                        shadowBlur: 1.0
+                        colorization: lampIcon.on || lampIcon.off ? 0 : 1
+                        colorizationColor: Color.palette[Color.theme.workspaces?.offColor ?? "base08"]
+                        brightness: lampIcon.on ? 0.1 : 0
+                        shadowEnabled: lampIcon.on || !lampIcon.off
+                        shadowColor: lampIcon.on ? Color.palette.base09 : colorizationColor
+                        shadowBlur: lampIcon.on ? 1.0 : 0.5
+                        shadowOpacity: lampIcon.on ? 1 : 0.5
                     }
                 }
 
