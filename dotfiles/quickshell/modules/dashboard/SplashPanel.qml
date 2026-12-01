@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.config
 import qs.services
+import qs.components
 import QtQuick.Effects
 
 ClippingRectangle {
@@ -23,12 +24,9 @@ ClippingRectangle {
     topLeftRadius: 0
     bottomLeftRadius: 0
 
-    Image {
-        id: splashArt
-        source: FileConfig.splashArtPath
-        fillMode: Image.PreserveAspectCrop
+    CroppedImage {
         anchors.fill: parent
-        antialiasing: true
-        smooth: true
+        source: FileConfig.splashArtPath
+        crop: Color.theme.splashCrop ?? null
     }
 }
