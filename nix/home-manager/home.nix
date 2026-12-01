@@ -39,7 +39,7 @@ in
   home.username = "ianh";
   home.homeDirectory = "/home/ianh";
   #TODO for later I'll need to add this theme to places
-  colorScheme = removeAttrs fullScheme [ "theme" ];
+  colorScheme = builtins.intersectAttrs { slug = 0; name = 0; author = 0; variant = 0; palette = 0; } fullScheme;
   # theme = fullScheme.theme;
 
   modules.neovim = {

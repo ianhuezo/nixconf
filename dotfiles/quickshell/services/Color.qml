@@ -13,7 +13,8 @@ Singleton {
         themeFile.path = "/etc/nixos/nix/themes/active.nix";
         themeFile.reload();
         const slug = themeFile.text().match(/^import\s+\.\/([\w-]+)/m)?.[1] ?? "dark-ethereal";
-        loadTheme(`/etc/nixos/nix/themes/${slug}/default.nix`);
+        if (loadTheme(`/etc/nixos/nix/themes/${slug}/default.nix`) && theme.wallpaper)
+            Swww.updateWallpaper(theme.wallpaper);
     }
 
     // Store original colors for fallback
