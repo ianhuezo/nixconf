@@ -6,10 +6,8 @@ import QtQuick
 Singleton {
     function updateColors() {
         const palette = {};
-        for (let i = 0; i < 16; i++) {
-            const key = "base0" + i.toString(16).toUpperCase();
+        for (const key of Color.baseKeys.slice(0, 16))
             palette[key] = Color.palette[key].toString();
-        }
         paletteFile.setText(JSON.stringify(palette));
     }
 

@@ -80,93 +80,22 @@ Singleton {
         property color base0D: root.defaultPalette.base0D
         property color base0E: root.defaultPalette.base0E
         property color base0F: root.defaultPalette.base0F
+        property color base10: root.defaultPalette.base00
+        property color base11: root.defaultPalette.base00
+        property color base12: root.defaultPalette.base08
+        property color base13: root.defaultPalette.base0A
+        property color base14: root.defaultPalette.base0B
+        property color base15: root.defaultPalette.base0C
+        property color base16: root.defaultPalette.base0D
+        property color base17: root.defaultPalette.base0E
     }
+    readonly property var baseKeys: Array.from({ length: 24 }, (_, i) => "base" + i.toString(16).toUpperCase().padStart(2, "0"))
+    readonly property var base24Fallback: ({ base10: "base00", base11: "base00", base12: "base08", base13: "base0A", base14: "base0B", base15: "base0C", base16: "base0D", base17: "base0E" })
+    readonly property var paletteData: baseKeys.filter(k => k < "base10" || theme.palette?.[k]).map(k => ({ name: k, color: palette[k] }))
+
     function convertPaletteToArray(jsonPalette) {
-        var paletteArray = [];
-
-        // Define the order of base colors (base00 to base0F)
-        var baseKeys = ["base00", "base01", "base02", "base03", "base04", "base05", "base06", "base07", "base08", "base09", "base0A", "base0B", "base0C", "base0D", "base0E", "base0F"];
-
-        // Convert each palette entry
-        for (var i = 0; i < baseKeys.length; i++) {
-            var key = baseKeys[i];
-            if (jsonPalette.hasOwnProperty(key)) {
-                paletteArray.push({
-                    name: key,
-                    color: jsonPalette[key]
-                });
-            }
-        }
-
-        return paletteArray;
+        return baseKeys.filter(k => jsonPalette[k]).map(k => ({ name: k, color: jsonPalette[k] }));
     }
-
-    property var paletteData: [
-        {
-            name: "base00",
-            color: root.palette.base00
-        },
-        {
-            name: "base01",
-            color: root.palette.base01
-        },
-        {
-            name: "base02",
-            color: root.palette.base02
-        },
-        {
-            name: "base03",
-            color: root.palette.base03
-        },
-        {
-            name: "base04",
-            color: root.palette.base04
-        },
-        {
-            name: "base05",
-            color: root.palette.base05
-        },
-        {
-            name: "base06",
-            color: root.palette.base06
-        },
-        {
-            name: "base07",
-            color: root.palette.base07
-        },
-        {
-            name: "base08",
-            color: root.palette.base08
-        },
-        {
-            name: "base09",
-            color: root.palette.base09
-        },
-        {
-            name: "base0A",
-            color: root.palette.base0A
-        },
-        {
-            name: "base0B",
-            color: root.palette.base0B
-        },
-        {
-            name: "base0C",
-            color: root.palette.base0C
-        },
-        {
-            name: "base0D",
-            color: root.palette.base0D
-        },
-        {
-            name: "base0E",
-            color: root.palette.base0E
-        },
-        {
-            name: "base0F",
-            color: root.palette.base0F
-        }
-    ]
 
     FileView {
         id: themeFile
@@ -201,14 +130,8 @@ Singleton {
             // Apply colors using EXPLICIT keys instead of Object.keys()
             let newPalette = themeData.palette;
             console.log("About to apply palette - first color base00:", newPalette.base00);
-            let baseKeys = ["base00", "base01", "base02", "base03", "base04", "base05", "base06", "base07", "base08", "base09", "base0A", "base0B", "base0C", "base0D", "base0E", "base0F"];
-
-            for (let i = 0; i < baseKeys.length; i++) {
-                let key = baseKeys[i];
-                if (newPalette.hasOwnProperty(key)) {
-                    palette[key] = newPalette[key];
-                }
-            }
+            for (const key of baseKeys)
+                palette[key] = newPalette[key] ?? newPalette[base24Fallback[key]] ?? palette[key];
 
             console.log("Theme loaded successfully:", path);
             console.log("New palette base00:", palette.base00.toString(), "base0D:", palette.base0D.toString());
@@ -251,7 +174,7 @@ Singleton {
 
         // If base00 (background) is dark, use light border for dark colors
         // If base00 is light, use dark border for light colors
-        var base00Luminance = getLuminance(Color.paletteData[0].color); // Assuming base00 is first
+        var base00Luminance = getLuminance(palette.base00);
         var isBase00Dark = base00Luminance < 0.5;
 
         if (isBase00Dark) {

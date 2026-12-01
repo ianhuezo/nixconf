@@ -44,7 +44,7 @@ in
       };
       colorschemes.base16 = {
         enable = true;
-        colorscheme = palette;
+        colorscheme = lib.filterAttrs (n: _: n < "base10") palette;
       };
       plugins.lualine.enable = true;
       plugins.web-devicons.enable = true;

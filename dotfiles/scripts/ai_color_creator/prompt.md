@@ -79,6 +79,10 @@ If the wallpaper is:
 
 ---
 
+### **Base10-17: base24 extras**
+- base10, base11: backgrounds darker than base00 (base11 darkest)
+- base12-base17: brighter versions of base08, base0A, base0B, base0C, base0D, base0E (terminal bright colours)
+
 ## Validation Checklist
 - [ ] **Cohesion**: Palette blends seamlessly with wallpaper
 - [ ] **No Outliers**: Every color exists (or could exist) in the image
@@ -112,7 +116,15 @@ Return ONLY valid JSON:
     "base0C": "#HEX",
     "base0D": "#HEX",
     "base0E": "#HEX",
-    "base0F": "#HEX"
+    "base0F": "#HEX",
+    "base10": "#HEX",
+    "base11": "#HEX",
+    "base12": "#HEX",
+    "base13": "#HEX",
+    "base14": "#HEX",
+    "base15": "#HEX",
+    "base16": "#HEX",
+    "base17": "#HEX"
   }
 }
 ```

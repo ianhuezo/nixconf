@@ -188,7 +188,6 @@ Item {
 
                         Grid {
                             columns: 8
-                            rows: 2
                             spacing: 10
                             anchors.verticalCenter: parent.verticalCenter
 
