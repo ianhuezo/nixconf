@@ -1,6 +1,6 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell.Widgets
-import Quickshell.Io
 import qs.services
 import qs.services.jobs as Jobs
 import qs.config
@@ -13,309 +13,264 @@ Item {
     property string imagePath: ""
     property var paletteData: Color.paletteData
     property var aiGeneratedTheme: null
-    property var isLayOutDebugEnabled: false
+    property int step: 0
+    readonly property var steps: ["Wallpaper", "Palette", "Apply"]
 
-    Rectangle {
-        id: rootArea
-        color: 'transparent'
-        anchors.fill: parent
+    Column {
+        id: content
+        width: parent.width * 0.8
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 14
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 28
+
+            Repeater {
+                model: root.steps
+
+                Text {
+                    text: (index + 1) + "  " + modelData
+                    color: index === root.step ? Color.palette.base0D : Color.palette.base04
+                    font.family: AppearanceConfig.font.ui
+                    font.pixelSize: AppearanceConfig.font.size.sm
+                    font.bold: index === root.step
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.step = index
+                    }
+                }
+            }
+        }
 
         Rectangle {
-            id: marginedArea
-            color: 'transparent'
-            width: parent.width * 0.8
-            height: parent.height
-            anchors.centerIn: parent
-            border.color: root.isLayOutDebugEnabled ? 'green' : ''
-            border.width: root.isLayOutDebugEnabled ? 1 : 0
+            width: parent.width
+            height: swatches.height + 20
+            radius: 8
+            color: Color.palette.base03
 
-            Rectangle {
-                id: widgetArea
-                color: Color.palette.base03
-                width: parent.width
-                height: parent.height * 0.15
-                radius: 8
-                border.color: root.isLayOutDebugEnabled ? 'pink' : ''
-                border.width: root.isLayOutDebugEnabled ? 1 : 0
+            Grid {
+                id: swatches
+                anchors.centerIn: parent
+                columns: 8
+                spacing: 10
 
-                Column {
-                    spacing: 16
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
+                Repeater {
+                    model: root.paletteData
 
-                    // Top row - primary actions and color palette
-                    Row {
-                        spacing: 20
-                        anchors.horizontalCenter: parent.horizontalCenter
+                    Rectangle {
+                        id: colorRect
+                        width: 15
+                        height: 15
+                        color: modelData.color
+                        radius: AppearanceConfig.calculateRadius(width, height, 'round')
+                        border.width: 1
+                        border.color: Color.getBorderColor(colorRect.color)
 
-                        FolderButton {
-                            id: folderButton
-                            toolTipContainer: rootArea
-                            onOpened: flag => {
-                                root.folderOpen(flag);
-                            }
-                            onPathAdded: path => {
-                                root.imagePath = path;
-                            }
+                        property bool hovered: false
+
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onEntered: colorRect.hovered = true
+                            onExited: colorRect.hovered = false
                         }
 
-                        AIColorGeneratorButton {
-                            id: generateColors
-                            wallpaperPath: root.imagePath
-                            toolTipContainer: rootArea
-                            onColorsGenerated: jsonColors => {
-                                const aiGeneratedPalette = jsonColors.palette;
-                                root.paletteData = Color.convertPaletteToArray(aiGeneratedPalette);
-                                root.aiGeneratedTheme = jsonColors;
-                            }
-                        }
-
-                        IconButton {
-                            id: saveJsonButton
-                            iconName: "document-save-as"
-                            iconSize: 26
-                            z: -1
-                            toolTipContainer: rootArea
-                            iconColor: Color.palette.base04
-                            tooltip: "Click: Save Now" + "\n" + "Hold: Queue Save"
-                            disabled: root.aiGeneratedTheme == null && generateColors.queuedJob == null
-                            property var jsonData: root.aiGeneratedTheme
-                            property string savedThemePath: ""
-
-                            // Job queueing support
-                            pressHoldEnabled: true
-                            pressHoldDuration: 800
-                            property var queuedJob: null
-                            property string lastJobId: ""
-
-                            loading: queuedJob !== null
-
-                            onClicked: {
-                                if (!jsonData)
-                                    return;
-                                Jobs.JobManager.enqueueJob("SaveAIColorFile", [root.aiGeneratedTheme, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", result => {
-                                    if (result && result.success)
-                                        saveJsonButton.savedThemePath = result.filePath;
-                                });
-                            }
-
-                            onPressHeld: {
-                                // Queue the save job, depending on AI generation if it's queued
-                                console.log("Queueing save job");
-                                const dependsOn = generateColors.lastJobId || "";
-
-                                const jobId = Jobs.JobManager.enqueueJob(
-                                    "SaveAIColorFile",
-                                    [null, "/etc/nixos/nix/themes", root.imagePath], // colorData will come from dependency, pass wallpaper as 3rd arg
-                                    "ai-color-save",
-                                    (result) => {
-                                        if (result && result.success) {
-                                            saveJsonButton.savedThemePath = result.filePath;
-                                        }
-                                        saveJsonButton.queuedJob = null;
-                                    },
-                                    dependsOn
-                                );
-
-                                if (jobId !== -1) {
-                                    saveJsonButton.queuedJob = jobId;
-                                    saveJsonButton.lastJobId = jobId;
-                                    console.log("Save job queued:", jobId, "depends on:", dependsOn);
-                                }
-                            }
-                        }
-
-                        IconButton {
-                            id: applyThemeButton
-                            iconName: "dialog-ok-apply"
-                            iconSize: 26
-                            z: -1
-                            toolTipContainer: rootArea
-                            iconColor: Color.palette.base0B
-                            tooltip: "Click: Apply Now" + "\n" + "Hold: Queue Apply"
-                            disabled: saveJsonButton.savedThemePath.length === 0 && saveJsonButton.queuedJob == null
-
-                            // Job queueing support
-                            pressHoldEnabled: true
-                            pressHoldDuration: 800
-                            property var queuedJob: null
-
-                            loading: queuedJob !== null
-
-                            // Add active state glow when theme is saved
-                            active: saveJsonButton.savedThemePath.length > 0
-                            stateEffectType: "glow"
-                            stateActiveColor: Color.palette.base0B
-
-                            onClicked: {
-                                if (saveJsonButton.savedThemePath.length > 0)
-                                    Color.applyTheme(saveJsonButton.savedThemePath.split("/").slice(-2)[0], root.imagePath);
-                            }
-
-                            onPressHeld: {
-                                // Queue the apply job, depending on save if it's queued
-                                console.log("Queueing apply job");
-                                const dependsOn = saveJsonButton.lastJobId || "";
-
-                                const jobId = Jobs.JobManager.enqueueJob(
-                                    "ApplyAIColor",
-                                    ["", root.imagePath], // themePath will come from dependency
-                                    "ai-color-apply",
-                                    (result) => {
-                                        if (result && result.success) {
-                                            console.log("Theme applied successfully:", result.themePath);
-                                        }
-                                        applyThemeButton.queuedJob = null;
-                                    },
-                                    dependsOn
-                                );
-
-                                if (jobId !== -1) {
-                                    applyThemeButton.queuedJob = jobId;
-                                    console.log("Apply job queued:", jobId, "depends on:", dependsOn);
-                                }
-                            }
-                        }
-
-                        // Visual divider
                         Rectangle {
-                            width: 1
-                            height: 30
-                            color: Color.palette.base04
-                            opacity: 0.3
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
+                            id: tooltip
+                            width: tooltipText.width + 16
+                            height: tooltipText.height + 12
+                            color: Color.palette.base01
+                            border.color: Color.palette.base03
+                            border.width: 1
+                            radius: 6
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.top
+                            anchors.bottomMargin: 8
+                            visible: colorRect.hovered
+                            opacity: colorRect.hovered ? 1.0 : 0.0
 
-                        Grid {
-                            columns: 8
-                            spacing: 10
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            Repeater {
-                                id: coloredCircles
-                                model: root.paletteData
-
-                                Rectangle {
-                                    id: colorRect
-                                    width: 15
-                                    height: 15
-                                    color: modelData.color
-                                    radius: AppearanceConfig.calculateRadius(width, height, 'round')
-                                    border.width: 1
-                                    border.color: Color.getBorderColor(colorRect.color)
-
-                                    property bool hovered: false
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        onEntered: colorRect.hovered = true
-                                        onExited: colorRect.hovered = false
-                                    }
-
-                                    // Tooltip
-                                    Rectangle {
-                                        id: tooltip
-                                        width: tooltipText.width + 16
-                                        height: tooltipText.height + 12
-                                        color: Color.palette.base01  // Slightly lighter backgrounds (sidebars, cards)
-                                        border.color: Color.palette.base03  // Borders, separators
-                                        border.width: 1
-                                        radius: 6
-
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.bottom: parent.top
-                                        anchors.bottomMargin: 8
-
-                                        visible: colorRect.hovered
-                                        opacity: colorRect.hovered ? 1.0 : 0.0
-
-                                        Behavior on opacity {
-                                            NumberAnimation {
-                                                duration: 200
-                                                easing.type: Easing.InOutQuad
-                                            }
-                                        }
-
-                                        Text {
-                                            id: tooltipText
-                                            anchors.centerIn: parent
-                                            text: modelData.name + "\n" + colorRect.color.toString().toUpperCase()
-                                            color: Color.palette.base05  // Primary text, main body content
-                                            font.pixelSize: 11
-                                            horizontalAlignment: Text.AlignHCenter
-                                        }
-
-                                        // Tooltip arrow
-                                        Rectangle {
-                                            width: 8
-                                            height: 8
-                                            color: tooltip.color
-                                            rotation: 45
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            anchors.top: parent.bottom
-                                            anchors.topMargin: -4
-                                        }
-                                    }
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: 200
+                                    easing.type: Easing.InOutQuad
                                 }
+                            }
+
+                            Text {
+                                id: tooltipText
+                                anchors.centerIn: parent
+                                text: modelData.name + "\n" + colorRect.color.toString().toUpperCase()
+                                color: Color.palette.base05
+                                font.pixelSize: 11
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+
+                            Rectangle {
+                                width: 8
+                                height: 8
+                                color: tooltip.color
+                                rotation: 45
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.top: parent.bottom
+                                anchors.topMargin: -4
                             }
                         }
                     }
+                }
+            }
+        }
 
-                    // Bottom row - dropdowns only
-                    Row {
-                        spacing: 16
-                        anchors.horizontalCenter: parent.horizontalCenter
+        ClippingRectangle {
+            width: parent.width
+            height: 220
+            radius: 10
+            color: Color.palette.base01
 
-                        // Placeholder for your first dropdown
-                        // ComboBox {
-                        //     id: dropdown1
-                        //     width: 120
-                        //     // Add your dropdown configuration here
-                        // }
+            Image {
+                anchors.fill: parent
+                mipmap: true
+                fillMode: Image.PreserveAspectCrop
+                source: root.imagePath || Color.theme.wallpaper || ""
+                opacity: root.imagePath ? 1 : 0.35
+            }
 
-                        // Placeholder for your second dropdown
-                        // ComboBox {
-                        //     id: dropdown2
-                        //     width: 120
-                        //     // Add your dropdown configuration here
-                        // }
+            Text {
+                anchors.centerIn: parent
+                visible: !root.imagePath
+                text: "Pick a wallpaper to start"
+                color: Color.palette.base05
+                font.family: AppearanceConfig.font.ui
+                font.pixelSize: AppearanceConfig.font.size.md
+            }
+        }
+
+        StackLayout {
+            width: parent.width
+            height: 48
+            currentIndex: root.step
+
+            Row {
+                spacing: 16
+
+                FolderButton {
+                    id: folderButton
+                    toolTipContainer: root
+                    onOpened: flag => root.folderOpen(flag)
+                    onPathAdded: path => {
+                        root.imagePath = path;
+                        root.step = 1;
                     }
                 }
-            }
 
-            ClippingRectangle {
-                width: parent.width * 0.8
-                height: parent.height * 0.5
-                anchors.horizontalCenter: marginedArea.horizontalCenter
-                y: widgetArea.y + widgetArea.height + 48
-                visible: root.imagePath.toString().length > 0
-                clip: true
-                radius: 10
-                color: Color.palette.base03
-                Image {
-                    id: backgroundImageFile
-                    anchors.fill: parent
-                    mipmap: true
-                    fillMode: Image.PreserveAspectFit
-                    source: root.imagePath
-                    visible: source.toString().length > 0
-                    onVisibleChanged: {}
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.imagePath ? root.imagePath.split("/").pop() : "Choose an image from your files"
+                    color: Color.palette.base04
+                    font.family: AppearanceConfig.font.ui
+                    font.pixelSize: AppearanceConfig.font.size.sm
                 }
             }
 
-            Rectangle {
-                id: imageArea
+            Row {
+                spacing: 16
+
+                AIColorGeneratorButton {
+                    id: generateColors
+                    wallpaperPath: root.imagePath
+                    toolTipContainer: root
+                    onColorsGenerated: jsonColors => {
+                        root.paletteData = Color.convertPaletteToArray(jsonColors.palette);
+                        root.aiGeneratedTheme = jsonColors;
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.aiGeneratedTheme ? `${root.aiGeneratedTheme.name} (${root.aiGeneratedTheme.variant})` : generateColors.queuedJob ? "Claude is reading the wallpaper..." : root.imagePath ? "Generate a palette from this wallpaper" : "Pick a wallpaper first"
+                    color: Color.palette.base04
+                    font.family: AppearanceConfig.font.ui
+                    font.pixelSize: AppearanceConfig.font.size.sm
+                }
             }
 
-            Rectangle {
-                id: colorWidgetArea
-                color: 'transparent'
-                width: parent.width
-                height: parent.height * 0.3
-                y: rootArea.y + rootArea.height - height
-                border.color: root.isLayOutDebugEnabled ? 'red' : ''
-                border.width: root.isLayOutDebugEnabled ? 1 : 0
+            Row {
+                spacing: 16
+
+                IconButton {
+                    id: saveJsonButton
+                    iconName: "document-save-as"
+                    iconSize: 26
+                    toolTipContainer: root
+                    iconColor: Color.palette.base04
+                    tooltip: "Click: Save Now" + "\n" + "Hold: Queue Save"
+                    disabled: root.aiGeneratedTheme == null && generateColors.queuedJob == null
+                    property string savedThemePath: ""
+                    pressHoldEnabled: true
+                    pressHoldDuration: 800
+                    property var queuedJob: null
+                    property string lastJobId: ""
+                    loading: queuedJob !== null
+
+                    function saved(result) {
+                        if (result && result.success)
+                            savedThemePath = result.filePath;
+                        queuedJob = null;
+                    }
+
+                    onClicked: {
+                        if (root.aiGeneratedTheme)
+                            Jobs.JobManager.enqueueJob("SaveAIColorFile", [root.aiGeneratedTheme, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", saved);
+                    }
+
+                    onPressHeld: {
+                        const jobId = Jobs.JobManager.enqueueJob("SaveAIColorFile", [null, "/etc/nixos/nix/themes", root.imagePath], "ai-color-save", saved, generateColors.lastJobId || "");
+                        if (jobId !== -1) {
+                            queuedJob = jobId;
+                            lastJobId = jobId;
+                        }
+                    }
+                }
+
+                IconButton {
+                    id: applyThemeButton
+                    iconName: "dialog-ok-apply"
+                    iconSize: 26
+                    toolTipContainer: root
+                    iconColor: Color.palette.base0B
+                    tooltip: "Click: Apply Now" + "\n" + "Hold: Queue Apply"
+                    disabled: saveJsonButton.savedThemePath.length === 0 && saveJsonButton.queuedJob == null
+                    pressHoldEnabled: true
+                    pressHoldDuration: 800
+                    property var queuedJob: null
+                    loading: queuedJob !== null
+                    active: saveJsonButton.savedThemePath.length > 0
+                    stateEffectType: "glow"
+                    stateActiveColor: Color.palette.base0B
+
+                    onClicked: {
+                        if (saveJsonButton.savedThemePath.length > 0)
+                            Color.applyTheme(saveJsonButton.savedThemePath.split("/").slice(-2)[0], root.imagePath);
+                    }
+
+                    onPressHeld: {
+                        const jobId = Jobs.JobManager.enqueueJob("ApplyAIColor", ["", root.imagePath], "ai-color-apply", () => queuedJob = null, saveJsonButton.lastJobId || "");
+                        if (jobId !== -1)
+                            queuedJob = jobId;
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.parent.width - 120
+                    wrapMode: Text.WordWrap
+                    text: "Live: bar, kitty, neovim, mako, borders, wallpaper. On rebuild: GTK, hyprlock, case RGB."
+                    color: Color.palette.base04
+                    font.family: AppearanceConfig.font.ui
+                    font.pixelSize: AppearanceConfig.font.size.xs
+                }
             }
         }
     }
