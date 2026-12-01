@@ -95,7 +95,7 @@ If the wallpaper is:
 ## Output
 Return ONLY valid JSON: an object `{ "variants": [ ... ], "splashQueries": [ ... ] }`.
 
-`splashQueries`: 2-3 image search queries for tall portrait art to show beside the wallpaper. Same subject, series or mood as the wallpaper but a different picture (for a character, their fan art or official art), plain search words.
+`splashQueries`: 2-3 short image search queries (1-3 words each, such as a character, series or subject name) for tall portrait art to show beside the wallpaper: same subject, series or mood, but a different picture.
 
 `variants`: three themes shaped like the one below, each with its own slug and name:
 1. faithful: the wallpaper's colours as they are
