@@ -7,13 +7,12 @@
   "fps": 30,
   "view": { "yaw": 30, "fill": 0.9 },
   "lighting": { "ambient": "#595959", "key": "#595959" },
-  "flame": {
-    "bone": "weapon",
-    "offset": [0, 0.218, 0.207],
-    "color": "#54c7e4",
-    "radius": 5.08,
-    "intensity": 1.3
-  },
+  "lights": [
+    { "bone": "weapon", "offset": [0, 0.218, 0.207], "color": "#54c7e4", "radius": 5.08, "intensity": 1.1, "flicker": 0.18 }
+  ],
+  "effects": [
+    { "bone": "weapon", "offset": [0, 0.218, 0.207], "size": [0.1, 0.165], "color": "#54c7e4", "shader": "shaders/flame.frag" }
+  ],
   "animation": {
     "clip": "out_of_combat_stand_idle",
     "additive": { "clip": "aim_out_of_combat_idle_down", "position": 0.35 },

@@ -4,6 +4,7 @@
 #include "Settings.h"
 
 #include <QElapsedTimer>
+#include <QFileSystemWatcher>
 #include <QQuickItem>
 #include <QTimer>
 #include <QUrl>
@@ -43,12 +44,15 @@ private:
 
     Q_INVOKABLE void reload();
     void resolveRig();
+    void refreshShaders();
     void updateTimer();
     void tick();
 
     QUrl m_source;
     QVariantMap m_settingsMap;
     mascot::Settings m_settings;
+    mascot::ShaderSources m_shaders;
+    QFileSystemWatcher m_watcher;
     bool m_playing = true;
 
     std::shared_ptr<const mascot::Model> m_model;

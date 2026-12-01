@@ -9,6 +9,7 @@ mascots/
   <name>/
     mascot.json   what to load and how to show it (tracked)
     README.md     where the assets came from and how to rebuild them (optional)
+    shaders/      the mascot's own material or effect shaders (optional, tracked)
     assets/       model, textures, gifs (git-ignored, see /etc/nixos/.gitignore)
 ```
 
@@ -59,12 +60,28 @@ Relative paths in `source` resolve against the mascot's folder. `~/` and absolut
 | `lighting.ambient` | `#737373` | flat light added everywhere |
 | `lighting.key` | `#999999` | directional light from the upper right |
 | `lighting.unlit` | `false` | ignore lighting and show texture colours as they are |
-| `flame.bone` | none | bone to attach a procedural flame to; it also acts as a point light |
-| `flame.offset` | `[0,0,0]` | flame position in that bone's space, in metres |
-| `flame.color` | `#54c7e4` | flame and light colour |
-| `flame.size` | `0.12` | flame height, in metres |
-| `flame.radius` | `2.5` | how far the flame's light reaches, in metres |
-| `flame.intensity` | `1` | flame light strength |
+| `shader` | built-in | your own material fragment shader, see [Shaders](#shaders) |
+
+`lights` is a list of up to 4 point lights, each attached to a bone. They move with the animation:
+
+| key | default | meaning |
+|---|---|---|
+| `bone` | required | bone the light follows |
+| `offset` | `[0,0,0]` | position in that bone's space, in metres |
+| `color` | `#ffb05a` | light colour |
+| `radius` | `2.5` | reach, in metres; falls off to zero at the edge |
+| `intensity` | `1` | strength |
+| `flicker` | `0` | `0`-`1`: how much the strength wobbles, like a candle |
+
+`effects` is a list of camera-facing quads attached to bones, each drawn by a shader you write, for flames, sparkles, glows and so on:
+
+| key | default | meaning |
+|---|---|---|
+| `bone` | required | bone the effect follows |
+| `offset` | `[0,0,0]` | anchor in that bone's space, in metres; the quad's bottom quarter hangs below it |
+| `size` | `[0.1, 0.16]` | quad width and height, in metres |
+| `color` | `#ffb05a` | passed to the shader as `uColor` |
+| `shader` | required | effect fragment shader, see [Shaders](#shaders) |
 
 `animation` controls what plays. Clip names can be written in full or by their last path segment (`weapon_crouch_idle` matches `models/.../clips/weapon_crouch_idle`):
 
@@ -83,7 +100,39 @@ Relative paths in `source` resolve against the mascot's folder. `~/` and absolut
 | `stabilize` | bones that keep their world orientation from before the additive layer, e.g. to keep a head level while the body leans |
 | `attachments` | `{ "bone": "target" }`: each frame, bone takes target's world transform; use it for props parented to the root that should stay in a hand |
 
-`mascots/rem/mascot.json` uses every one of these.
+`mascots/rem/mascot.json` uses most of these.
+
+## Shaders
+
+Shader files live in the mascot's folder (e.g. `mascots/<name>/shaders/`), are referenced relative to it, and are GLSL ES 3.00. You only write a `main()`; the plugin prepends `#version`, precision and every declaration below. They reload as soon as you save. If one fails to compile, the error goes to quickshell's log with line numbers from your file, and the mascot falls back to the built-in look (or skips the effect).
+
+**Material shaders** (`"shader"`) run for every pixel of the model. Available:
+
+| name | what |
+|---|---|
+| `vUv`, `vNormal`, `vPosition` | texture coordinate, normal and position (in view-aligned model space) |
+| `baseColor()` | material colour times texture, with alpha mask/blend handled |
+| `emissive()` | emissive colour times emissive texture |
+| `lighting(n)` | ambient + key light + all `lights` for normal `n` |
+| `pointLight(i, n)` | just light `i` (`0` to `uLightCount - 1`) |
+| `finish(rgb, alpha)` | rolls highlights above 1.0 towards white and premultiplies; assign it to `fragColor` |
+| `uTime` | seconds; stops while paused |
+| `uUnlit`, `uAmbient`, `uLightColor`, `uLight` | the `lighting` settings |
+
+The built-in material is:
+
+```glsl
+void main()
+{
+    vec4 color = baseColor();
+    vec3 light = uUnlit ? vec3(1.0) : lighting(normalize(vNormal));
+    fragColor = finish(color.rgb * light + emissive(), color.a);
+}
+```
+
+A 3-band toon look is one changed line: `vec3 light = floor(lighting(normalize(vNormal)) * 3.0 + 0.5) / 3.0;`.
+
+**Effect shaders** (`effects[].shader`) draw one quad. Available: `vUv` (`x` from -1 to 1 across, `y` from 0 at the bottom to 1 at the top), `uTime`, and `uColor`. Write premultiplied colour to `fragColor`. `mascots/rem/shaders/flame.frag` is a complete example.
 
 ## Adding a mascot
 
@@ -108,7 +157,7 @@ dd if="$glb" bs=1 skip=20 count="$len" 2>/dev/null | jq -r '.animations[].name'
 dd if="$glb" bs=1 skip=20 count="$len" 2>/dev/null | jq -r '.skins[0].joints[] as $j | .nodes[$j].name'
 ```
 
-FBX, morph targets (face blend shapes) and PBR metal/roughness aren't supported. Materials render as base colour, emissive, one key light and the optional flame.
+FBX, morph targets (face blend shapes) and PBR metal/roughness aren't supported by the built-in material, which renders base colour, emissive, the key light and any `lights`. A custom `shader` can do more with what it's given.
 
 ## Troubleshooting
 

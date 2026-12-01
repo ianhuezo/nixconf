@@ -23,6 +23,16 @@ qt_add_qml_module(mascot3d
         src/cgltf.cpp
 )
 
+qt_add_resources(mascot3d "mascot3d_shaders"
+    PREFIX "/mascot3d"
+    FILES
+        shaders/billboard.vert
+        shaders/effect.glsl
+        shaders/material.frag
+        shaders/material.glsl
+        shaders/skin.vert
+)
+
 target_include_directories(mascot3d PRIVATE src)
 target_link_libraries(mascot3d PRIVATE Qt6::Quick)
 

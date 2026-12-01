@@ -8,7 +8,8 @@ A small Qt Quick plugin (`import Mascot3D`) that renders an animated glTF model 
 |---|---|
 | `src/GltfModel.{h,cpp}` | loads glTF with cgltf on a worker thread: packed vertex buffers, textures, skins, animation channels, and animation bounds for framing. `Model::pose()` evaluates the skeleton. |
 | `src/Settings.{h,cpp}` | `Settings::fromMap` parses the `mascot.json` map. `Rig::resolve` turns its names (clips, bones) into indices once per model or settings change. |
-| `src/GltfMascot.{h,cpp}` | the QML item, `GltfMascot { source; settings; playing }`, plus `GltfNode`, the scene-graph node that does the GL work. Shaders are inline GLSL ES 3.00. |
+| `src/GltfMascot.{h,cpp}` | the QML item, `GltfMascot { source; settings; playing }`, plus `GltfNode`, the scene-graph node that does the GL work. It also reads per-mascot shader files and watches them for edits. |
+| `shaders/` | built-in GLSL ES 3.00, embedded as Qt resources: `skin.vert` (GPU skinning), `material.glsl` (material inputs and helpers), `material.frag` (default look), `billboard.vert` and `effect.glsl` (effect quads) |
 | `CMakeLists.txt`, `default.nix` | `qt_add_qml_module`; cgltf v1.15 is fetched into `src/` in `postPatch`. |
 
 `dotfiles/quickshell/components/MascotModel.qml` is the only QML that imports the plugin. It forwards the parsed `mascot.json` as `settings`. The home-manager quickshell module wraps quickshell so this plugin is on `NIXPKGS_QT6_QML_IMPORT_PATH`.
@@ -35,8 +36,9 @@ The steps run in this order:
 
 - **Vertices.** 24–36 bytes: float position, 2_10_10_10 normal, float UV, u8/u16 joints, unorm8 weights. Indices are u16 when they fit. The CPU copies are freed after upload.
 - **Skinning.** In the vertex shader, from a std140 UBO of `mat4[MAX_JOINTS]`. `MAX_JOINTS` is pinned at 256 so the shader text never changes. A new variant misses NVIDIA's shader cache, and a cold compile keeps about 25 MB of compiler memory for the session.
-- **Lighting.** Ambient plus one key light plus the flame's point light, then emissive. Highlights above 1.0 desaturate towards white, roughly what HDR tonemapping does in-game, which is what keeps Rem's eyes white. Output is premultiplied alpha.
-- **Flame.** A camera-facing quad generated from `gl_VertexID`, with a procedural teardrop and flicker in the fragment shader, drawn after the model with depth test and no depth write.
+- **Lighting.** Ambient plus one key light plus up to 4 bone-attached point lights (`MAX_LIGHTS`), then emissive. Highlights above 1.0 desaturate towards white, roughly what HDR tonemapping does in-game, which is what keeps Rem's eyes white. Output is premultiplied alpha.
+- **Custom shaders.** A mascot can replace `main()` of the material shader. A material program is `#version` + `#define MAX_JOINTS/MAX_LIGHTS` + `material.glsl` + the mascot's file (or `material.frag`). A `#line 1` before the mascot's code makes compile errors point at its own lines. If that fails to compile or link, the built-in material is used instead. Sources are read on the GUI thread whenever settings change or a watched file changes, and a revision counter tells the render thread to recompile.
+- **Effects.** One camera-facing quad per effect, generated from `gl_VertexID` with an empty VAO (`billboard.vert`). Each is drawn with its mascot-supplied fragment shader after the model, with depth test and no depth write. The plugin itself contains no effect looks; Rem's flame lives in `mascots/rem/shaders/flame.frag`.
 - **Textures.** Decoded with `QImage` and downscaled to `textureSize`, with mipmaps. Only base-colour and emissive maps are used.
 
 Cost for Rem at 300×320 and 30 fps: about 2% of one core, +24 MiB VRAM and +7 MB RAM. Paused costs 0% CPU. Uncapped 240 fps would be about 4× the CPU.

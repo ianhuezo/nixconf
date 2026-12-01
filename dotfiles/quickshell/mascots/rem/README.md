@@ -46,7 +46,8 @@ In game you get the 6-7 by waiting for Rem's out-of-combat idle, looking slightl
 | `additive` / `blend.additive` aim clips at `position: 0.35` | looking down and to one side, which moves the candle off-centre |
 | `stabilize: neck_0` | keeps the head level against the look-down tilt |
 | `attachments: weapon → weapon_target_hand_R` | the candle hangs off the skeleton root; in game the hand's weapon target places it |
-| `flame` on `weapon` at `[0, 0.218, 0.207]` | the wick, found from the candle vertices weighted to `weapon` |
-| `flame.color`, `radius: 5.08` | from `particles/abilities/familiar/familiar_ambient_candle_light.vpcf`: colour (84,199,228), radius 200 units × 0.0254 m |
+| `lights` and `effects` on `weapon` at `[0, 0.218, 0.207]` | the wick, found from the candle vertices weighted to `weapon` |
+| light `color`, `radius: 5.08` | from `particles/abilities/familiar/familiar_ambient_candle_light.vpcf`: colour (84,199,228), radius 200 units × 0.0254 m; this light is what tints Rem blue |
+| effect `shader: shaders/flame.frag` | the candle flame, a procedural teardrop in Rem's own folder, coloured from the game's flame-rope gradient |
 
 The aim clips are additive and store a left-to-right sweep. The game samples them by look direction, which is why `position` holds them at one point instead of playing them.

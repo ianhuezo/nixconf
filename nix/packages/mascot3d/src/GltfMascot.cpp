@@ -1,6 +1,7 @@
 #include "GltfMascot.h"
 
 #include <QCoreApplication>
+#include <QFile>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
 #include <QPointer>
@@ -14,122 +15,13 @@
 
 namespace {
 
-const char *vertexSource = R"(
-layout(location = 0) in vec3 aPosition;
-layout(location = 1) in vec4 aNormal;
-layout(location = 2) in vec2 aUv;
-layout(location = 3) in uvec4 aJoints;
-layout(location = 4) in vec4 aWeights;
-uniform mat4 uViewProjection;
-uniform mat4 uModel;
-uniform bool uSkinned;
-layout(std140) uniform Joints { mat4 uJoints[MAX_JOINTS]; };
-out vec3 vNormal;
-out vec2 vUv;
-out vec3 vPosition;
-void main()
-{
-    mat4 model = uModel;
-    if (uSkinned)
-        model *= aWeights.x * uJoints[aJoints.x] + aWeights.y * uJoints[aJoints.y]
-               + aWeights.z * uJoints[aJoints.z] + aWeights.w * uJoints[aJoints.w];
-    vec4 position = model * vec4(aPosition, 1.0);
-    vNormal = mat3(model) * aNormal.xyz;
-    vUv = aUv;
-    vPosition = position.xyz;
-    gl_Position = uViewProjection * position;
-}
-)";
+constexpr int maxLights = 4;
 
-const char *fragmentSource = R"(
-precision mediump float;
-in vec3 vNormal;
-in vec2 vUv;
-in vec3 vPosition;
-uniform sampler2D uTexture;
-uniform sampler2D uEmissiveTexture;
-uniform bool uTextured;
-uniform bool uEmissiveTextured;
-uniform vec4 uColor;
-uniform vec3 uEmissive;
-uniform int uAlphaMode;
-uniform float uCutoff;
-uniform bool uUnlit;
-uniform vec3 uLight;
-uniform vec3 uAmbient;
-uniform vec3 uLightColor;
-uniform vec4 uFlame;
-uniform vec3 uFlameColor;
-out vec4 fragColor;
-void main()
+QByteArray builtinShader(const char *name)
 {
-    vec4 color = uColor;
-    if (uTextured)
-        color *= texture(uTexture, vUv);
-    if (uAlphaMode == 1 && color.a < uCutoff)
-        discard;
-    if (uAlphaMode != 2)
-        color.a = 1.0;
-    vec3 n = normalize(vNormal);
-    vec3 light = uAmbient + uLightColor * max(dot(n, uLight), 0.0);
-    if (uFlame.w > 0.0) {
-        vec3 toFlame = uFlame.xyz - vPosition;
-        float dist = length(toFlame);
-        float falloff = clamp(1.0 - dist / uFlame.w, 0.0, 1.0);
-        light += uFlameColor * falloff * falloff * (0.35 + 0.65 * max(dot(n, toFlame / max(dist, 1e-4)), 0.0));
-    }
-    if (uUnlit)
-        light = vec3(1.0);
-    vec3 emissive = uEmissive;
-    if (uEmissiveTextured)
-        emissive *= texture(uEmissiveTexture, vUv).rgb;
-    vec3 rgb = color.rgb * light + emissive;
-    float peak = max(max(rgb.r, rgb.g), rgb.b);
-    rgb = mix(rgb, vec3(peak), clamp(peak - 1.0, 0.0, 1.0));
-    fragColor = vec4(min(rgb, vec3(1.0)) * color.a, color.a);
+    QFile file(QStringLiteral(":/mascot3d/shaders/") + QLatin1String(name));
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
-)";
-
-const char *flameVertexSource = R"(
-uniform mat4 uViewProjection;
-uniform vec3 uCenter;
-uniform vec2 uSize;
-out vec2 vUv;
-void main()
-{
-    vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-    vUv = vec2(corner.x * 2.0 - 1.0, corner.y);
-    vec3 position = uCenter + vec3(vUv.x * uSize.x, (corner.y - 0.25) * uSize.y, 0.0);
-    gl_Position = uViewProjection * vec4(position, 1.0);
-}
-)";
-
-const char *flameFragmentSource = R"(
-precision mediump float;
-in vec2 vUv;
-uniform float uTime;
-uniform vec3 uCore;
-uniform vec3 uMid;
-uniform vec3 uEdge;
-out vec4 fragColor;
-float hash(float n) { return fract(sin(n) * 43758.5453); }
-float noise(float x) { float i = floor(x); float f = fract(x); return mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f)); }
-void main()
-{
-    float y = vUv.y;
-    float sway = (noise(uTime * 4.0 + y * 3.0) - 0.5) * 0.5 * y * y;
-    vec2 p = vec2(vUv.x - sway, y - 0.28);
-    p.y /= p.y > 0.0 ? 2.4 + 0.5 * noise(uTime * 6.0) : 0.9;
-    float d = length(p) / 0.3;
-    float body = 1.0 - smoothstep(0.55, 1.0, d);
-    float core = 1.0 - smoothstep(0.0, 0.6, d);
-    float glow = exp(-length(vec2(vUv.x, (y - 0.28) * 1.4)) * 3.5) * 0.45;
-    vec3 color = mix(uEdge, uMid, body);
-    color = mix(color, uCore, core);
-    float alpha = clamp(body + glow, 0.0, 1.0);
-    fragColor = vec4(color * alpha, alpha * 0.8);
-}
-)";
 
 struct GpuPrimitive {
     GLuint vao = 0;
@@ -140,6 +32,43 @@ struct GpuPrimitive {
     bool skinned = false;
     int material = -1;
 };
+
+struct MaterialProgram {
+    GLuint id = 0;
+    GLint viewProjection = -1;
+    GLint model = -1;
+    GLint skinned = -1;
+    GLint texture = -1;
+    GLint textured = -1;
+    GLint emissiveTexture = -1;
+    GLint emissiveTextured = -1;
+    GLint color = -1;
+    GLint emissive = -1;
+    GLint alphaMode = -1;
+    GLint cutoff = -1;
+    GLint unlit = -1;
+    GLint light = -1;
+    GLint ambient = -1;
+    GLint lightColor = -1;
+    GLint lightCount = -1;
+    GLint lights = -1;
+    GLint lightColors = -1;
+    GLint time = -1;
+};
+
+struct EffectProgram {
+    GLuint id = 0;
+    GLint viewProjection = -1;
+    GLint center = -1;
+    GLint size = -1;
+    GLint time = -1;
+    GLint color = -1;
+};
+
+QVector3D rgb(const QColor &c)
+{
+    return QVector3D(c.redF(), c.greenF(), c.blueF());
+}
 
 }
 
@@ -161,7 +90,8 @@ public:
     {
         if (!m_glReady || !QOpenGLContext::currentContext())
             return;
-        release();
+        releaseGeometry();
+        releasePrograms();
         releaseTargets();
     }
 
@@ -174,34 +104,14 @@ public:
             if (m_model && !m_geometry)
                 QMetaObject::invokeMethod(mascot, "reload", Qt::QueuedConnection);
         }
-        static const mascot::Rig noRig;
-        const mascot::Rig &rig = mascot->m_rig ? *mascot->m_rig : noRig;
-        const mascot::Settings &s = mascot->m_settings;
-        m_animation = rig.clip;
-        m_additive = rig.additive;
-        m_blend = rig.blend;
-        m_blendAdditive = rig.blendAdditive;
-        m_blendScale = rig.blendScale;
-        m_stabilize = rig.stabilize;
-        m_attachments = rig.attachments;
-        m_flameBone = rig.flameBone;
-        m_additiveWeight = float(s.additiveWeight);
-        m_additivePosition = s.additivePosition;
-        m_blendWeight = float(s.blendWeight);
-        m_blendSweep = s.blendRate;
-        m_blendSweepRange = s.blendRange;
+        if (mascot->m_shaders.revision != m_shaderRevision) {
+            m_shaders = mascot->m_shaders;
+            m_shaderRevision = m_shaders.revision;
+            m_shadersDirty = true;
+        }
+        m_rig = mascot->m_rig;
+        m_settings = mascot->m_settings;
         m_time = mascot->m_time;
-        m_yaw = float(s.yaw);
-        m_fill = float(std::max(0.05, s.fill));
-        m_unlit = s.unlit;
-        const auto rgb = [](const QColor &c) { return QVector3D(c.redF(), c.greenF(), c.blueF()); };
-        m_ambient = rgb(s.ambient);
-        m_lightColor = rgb(s.key);
-        m_flameColor = rgb(s.flameColor);
-        m_flameOffset = s.flameOffset;
-        m_flameSize = float(s.flameSize);
-        m_flameRadius = float(s.flameRadius);
-        m_flameIntensity = float(s.flameIntensity);
         const qreal dpr = m_window->effectiveDevicePixelRatio();
         m_size = QSize(std::max(1, qRound(mascot->width() * dpr)), std::max(1, qRound(mascot->height() * dpr)));
         setRect(mascot->boundingRect());
@@ -220,6 +130,8 @@ public:
         }
         if (m_dirty)
             upload();
+        if (m_shadersDirty && m_model)
+            compilePrograms();
         ensureTargets();
         glBindFramebuffer(GL_FRAMEBUFFER, m_msFbo);
         glViewport(0, 0, m_size.width(), m_size.height());
@@ -230,7 +142,7 @@ public:
         glClearColor(0, 0, 0, 0);
         glClearDepthf(1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        if (m_program && m_model)
+        if (m_material.id && m_model)
             draw();
         glBindFramebuffer(GL_READ_FRAMEBUFFER, m_msFbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_fbo);
@@ -298,35 +210,41 @@ private:
 
     void draw()
     {
+        static const mascot::Rig noRig;
+        const mascot::Rig &rig = m_rig ? *m_rig : noRig;
+        const mascot::Settings &s = m_settings;
         const mascot::Model &model = *m_model;
-        const bool animated = m_animation >= 0 && size_t(m_animation) < model.animations.size();
-        const mascot::Animation *animation = animated ? &model.animations[size_t(m_animation)] : nullptr;
+        const bool animated = rig.clip >= 0 && size_t(rig.clip) < model.animations.size();
+        const mascot::Animation *animation = animated ? &model.animations[size_t(rig.clip)] : nullptr;
         const mascot::Bounds &bounds = animation && animation->bounds.valid() ? animation->bounds : model.restBounds;
         if (!bounds.valid())
             return;
 
         const float duration = animation ? animation->duration : 0;
         const float time = duration > 0 ? float(std::fmod(m_time, double(duration))) : 0;
+        const float seconds = float(std::fmod(m_time, 3600.0));
         const auto clipTime = [&](int index) {
-            const double duration = index >= 0 ? double(model.animations[size_t(index)].duration) : 0;
-            return duration > 0 ? float(std::fmod(m_time, duration)) : 0.0f;
+            const double length = index >= 0 ? double(model.animations[size_t(index)].duration) : 0;
+            return length > 0 ? float(std::fmod(m_time, length)) : 0.0f;
         };
         const auto additiveTime = [&](int index) {
-            const double duration = index >= 0 ? double(model.animations[size_t(index)].duration) : 0;
-            if (duration <= 0)
+            const double length = index >= 0 ? double(model.animations[size_t(index)].duration) : 0;
+            if (length <= 0)
                 return 0.0f;
-            if (m_additivePosition >= 0)
-                return float(duration * std::clamp(m_additivePosition, 0.0, 1.0));
-            return float(std::fmod(m_time, duration));
+            if (s.additivePosition >= 0)
+                return float(length * std::clamp(s.additivePosition, 0.0, 1.0));
+            return float(std::fmod(m_time, length));
         };
-        mascot::PoseLayer layer{m_animation, time, m_additive, additiveTime(m_additive), m_additiveWeight};
-        mascot::PoseLayer blendLayer{m_blend, clipTime(m_blend), m_blendAdditive, additiveTime(m_blendAdditive), m_additiveWeight};
-        const float blend = m_blend < 0 ? 0.0f
-            : m_blendSweep > 0 ? float(m_blendSweepRange * (0.5 - 0.5 * std::cos(2 * M_PI * m_blendSweep * m_time))) : m_blendWeight;
-        const std::vector<QMatrix4x4> world = model.pose(layer, &blendLayer, blend, m_attachments, m_blendScale, m_stabilize);
+        const mascot::PoseLayer layer{rig.clip, time, rig.additive, additiveTime(rig.additive), float(s.additiveWeight)};
+        const mascot::PoseLayer blendLayer{rig.blend, clipTime(rig.blend), rig.blendAdditive, additiveTime(rig.blendAdditive),
+                                           float(s.additiveWeight)};
+        const float blend = rig.blend < 0 ? 0.0f
+            : s.blendRate > 0 ? float(s.blendRange * (0.5 - 0.5 * std::cos(2 * M_PI * s.blendRate * m_time)))
+                              : float(s.blendWeight);
+        const std::vector<QMatrix4x4> world = model.pose(layer, &blendLayer, blend, rig.attachments, rig.blendScale, rig.stabilize);
 
         QMatrix4x4 scene;
-        scene.rotate(m_yaw, 0, 1, 0);
+        scene.rotate(float(s.yaw), 0, 1, 0);
         scene.translate(-(bounds.min + bounds.max) / 2);
         float halfWidth = 0, halfHeight = 0, halfDepth = 0;
         for (int c = 0; c < 8; ++c) {
@@ -339,38 +257,62 @@ private:
         }
         const float aspect = float(m_size.width()) / float(std::max(1, m_size.height()));
         const float tanHalf = std::tan(qDegreesToRadians(15.0f));
-        const float distance = std::max(halfHeight / tanHalf, halfWidth / (tanHalf * aspect)) / m_fill + halfDepth;
+        const float fill = float(std::max(0.05, s.fill));
+        const float distance = std::max(halfHeight / tanHalf, halfWidth / (tanHalf * aspect)) / fill + halfDepth;
         QMatrix4x4 viewProjection;
         viewProjection.perspective(30, aspect, std::max(distance / 100, 1e-4f), distance * 4);
         viewProjection.translate(0, 0, -distance);
 
-        for (size_t s = 0; s < model.skins.size() && s < m_skinBuffers.size(); ++s) {
-            const mascot::Skin &skin = model.skins[s];
+        for (size_t i = 0; i < model.skins.size() && i < m_skinBuffers.size(); ++i) {
+            const mascot::Skin &skin = model.skins[i];
             m_palette.resize(std::min<size_t>(skin.joints.size(), size_t(m_maxJoints)) * 16);
             for (size_t j = 0; j * 16 < m_palette.size(); ++j) {
                 const size_t joint = size_t(skin.joints[j]);
                 const QMatrix4x4 m = joint < world.size() ? world[joint] * skin.inverseBinds[j] : QMatrix4x4();
                 std::copy(m.constData(), m.constData() + 16, m_palette.begin() + ptrdiff_t(j * 16));
             }
-            glBindBuffer(GL_UNIFORM_BUFFER, m_skinBuffers[s]);
+            glBindBuffer(GL_UNIFORM_BUFFER, m_skinBuffers[i]);
             glBufferSubData(GL_UNIFORM_BUFFER, 0, GLsizeiptr(m_palette.size() * sizeof(float)), m_palette.data());
         }
 
-        const bool flame = m_flameBone >= 0 && size_t(m_flameBone) < world.size();
-        const QVector3D flamePosition = flame ? scene.map(world[size_t(m_flameBone)].map(m_flameOffset)) : QVector3D();
-        const float flicker = 0.85f + 0.1f * std::sin(time * 13.1f) + 0.05f * std::sin(time * 29.7f + 1.3f);
+        const auto boneValid = [&](const std::vector<int> &bones, size_t i) {
+            return i < bones.size() && bones[i] >= 0 && size_t(bones[i]) < world.size();
+        };
+        const auto anchor = [&](int bone, const QVector3D &offset) { return scene.map(world[size_t(bone)].map(offset)); };
+        float lightData[maxLights * 4];
+        float lightColorData[maxLights * 3];
+        int lightCount = 0;
+        for (size_t i = 0; i < s.lights.size() && lightCount < maxLights; ++i) {
+            if (!boneValid(rig.lightBones, i))
+                continue;
+            const mascot::Light &light = s.lights[i];
+            const QVector3D p = anchor(rig.lightBones[i], light.offset);
+            const float flicker = 1.0f + float(light.flicker)
+                * (0.667f * std::sin(seconds * 13.1f + float(i)) + 0.333f * std::sin(seconds * 29.7f + 1.3f + float(i)));
+            const QVector3D c = rgb(light.color) * float(light.intensity) * flicker;
+            const float position[4] = {p.x(), p.y(), p.z(), float(light.radius)};
+            const float color[3] = {c.x(), c.y(), c.z()};
+            std::copy(position, position + 4, lightData + lightCount * 4);
+            std::copy(color, color + 3, lightColorData + lightCount * 3);
+            ++lightCount;
+        }
 
-        glUseProgram(m_program);
-        glUniformMatrix4fv(m_uViewProjection, 1, GL_FALSE, viewProjection.constData());
-        glUniform1i(m_uUnlit, m_unlit);
-        glUniform3f(m_uLight, 0.36f, 0.8f, 0.48f);
-        glUniform3f(m_uAmbient, m_ambient.x(), m_ambient.y(), m_ambient.z());
-        glUniform3f(m_uLightColor, m_lightColor.x(), m_lightColor.y(), m_lightColor.z());
-        glUniform4f(m_uFlame, flamePosition.x(), flamePosition.y(), flamePosition.z(), flame ? m_flameRadius : 0.0f);
-        const QVector3D flameLight = m_flameColor * m_flameIntensity * flicker;
-        glUniform3f(m_uFlameColor, flameLight.x(), flameLight.y(), flameLight.z());
-        glUniform1i(m_uTexture, 0);
-        glUniform1i(m_uEmissiveTexture, 1);
+        const MaterialProgram &program = m_material;
+        glUseProgram(program.id);
+        glUniformMatrix4fv(program.viewProjection, 1, GL_FALSE, viewProjection.constData());
+        glUniform3f(program.light, 0.36f, 0.8f, 0.48f);
+        const QVector3D ambient = rgb(s.ambient);
+        const QVector3D key = rgb(s.key);
+        glUniform3f(program.ambient, ambient.x(), ambient.y(), ambient.z());
+        glUniform3f(program.lightColor, key.x(), key.y(), key.z());
+        glUniform1i(program.lightCount, lightCount);
+        if (lightCount > 0) {
+            glUniform4fv(program.lights, lightCount, lightData);
+            glUniform3fv(program.lightColors, lightCount, lightColorData);
+        }
+        glUniform1f(program.time, seconds);
+        glUniform1i(program.texture, 0);
+        glUniform1i(program.emissiveTexture, 1);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
         glDisable(GL_BLEND);
@@ -400,8 +342,8 @@ private:
                         glCullFace(GL_BACK);
                         glFrontFace(!skinned && transform.determinant() < 0 ? GL_CW : GL_CCW);
                     }
-                    glUniformMatrix4fv(m_uModel, 1, GL_FALSE, transform.constData());
-                    glUniform1i(m_uSkinned, skinned);
+                    glUniformMatrix4fv(program.model, 1, GL_FALSE, transform.constData());
+                    glUniform1i(program.skinned, skinned);
                     glBindBufferBase(GL_UNIFORM_BUFFER, 0, skinned ? m_skinBuffers[size_t(node.skin)] : m_fallbackBuffer);
                     const bool textured = mat.texture >= 0 && size_t(mat.texture) < m_textures.size();
                     const bool emissiveTextured = mat.emissiveTexture >= 0 && size_t(mat.emissiveTexture) < m_textures.size();
@@ -409,44 +351,46 @@ private:
                     glBindTexture(GL_TEXTURE_2D, emissiveTextured ? m_textures[size_t(mat.emissiveTexture)] : 0);
                     glActiveTexture(GL_TEXTURE0);
                     glBindTexture(GL_TEXTURE_2D, textured ? m_textures[size_t(mat.texture)] : 0);
-                    glUniform1i(m_uTextured, textured);
-                    glUniform1i(m_uEmissiveTextured, emissiveTextured);
-                    glUniform3f(m_uEmissive, mat.emissive.x(), mat.emissive.y(), mat.emissive.z());
-                    glUniform4f(m_uColor, mat.color.x(), mat.color.y(), mat.color.z(), mat.color.w());
-                    glUniform1i(m_uAlphaMode, mat.blend ? 2 : (mat.cutoff >= 0 ? 1 : 0));
-                    glUniform1f(m_uCutoff, mat.cutoff);
-                    glUniform1i(m_uUnlit, m_unlit || mat.unlit);
+                    glUniform1i(program.textured, textured);
+                    glUniform1i(program.emissiveTextured, emissiveTextured);
+                    glUniform3f(program.emissive, mat.emissive.x(), mat.emissive.y(), mat.emissive.z());
+                    glUniform4f(program.color, mat.color.x(), mat.color.y(), mat.color.z(), mat.color.w());
+                    glUniform1i(program.alphaMode, mat.blend ? 2 : (mat.cutoff >= 0 ? 1 : 0));
+                    glUniform1f(program.cutoff, mat.cutoff);
+                    glUniform1i(program.unlit, s.unlit || mat.unlit);
                     glBindVertexArray(prim.vao);
                     glDrawElements(GL_TRIANGLES, prim.count, prim.indexType, nullptr);
                 }
             }
         }
-        if (flame && m_flameProgram) {
-            const QVector3D core = m_flameColor + (QVector3D(1, 1, 1) - m_flameColor) * 0.55f;
-            const QVector3D edge = m_flameColor * QVector3D(0.5f, 0.1f, 0.65f);
-            glDisable(GL_CULL_FACE);
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-            glDepthMask(GL_FALSE);
-            glUseProgram(m_flameProgram);
-            glUniformMatrix4fv(m_uFlameViewProjection, 1, GL_FALSE, viewProjection.constData());
-            glUniform3f(m_uFlameCenter, flamePosition.x(), flamePosition.y(), flamePosition.z());
-            glUniform2f(m_uFlameSize, m_flameSize * 0.5f * flicker, m_flameSize * 1.6f * flicker);
-            glUniform1f(m_uFlameTime, time);
-            glUniform3f(m_uFlameCore, core.x(), core.y(), core.z());
-            glUniform3f(m_uFlameMid, m_flameColor.x(), m_flameColor.y(), m_flameColor.z());
-            glUniform3f(m_uFlameEdge, edge.x(), edge.y(), edge.z());
-            glBindVertexArray(m_flameVao);
+
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        glBindVertexArray(m_emptyVao);
+        for (size_t i = 0; i < s.effects.size() && i < m_effects.size(); ++i) {
+            const EffectProgram &effectProgram = m_effects[i];
+            if (!effectProgram.id || !boneValid(rig.effectBones, i))
+                continue;
+            const mascot::Effect &effect = s.effects[i];
+            const QVector3D center = anchor(rig.effectBones[i], effect.offset);
+            const QVector3D color = rgb(effect.color);
+            glUseProgram(effectProgram.id);
+            glUniformMatrix4fv(effectProgram.viewProjection, 1, GL_FALSE, viewProjection.constData());
+            glUniform3f(effectProgram.center, center.x(), center.y(), center.z());
+            glUniform2f(effectProgram.size, float(effect.width) * 0.5f, float(effect.height));
+            glUniform1f(effectProgram.time, seconds);
+            glUniform3f(effectProgram.color, color.x(), color.y(), color.z());
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
-        glDisable(GL_CULL_FACE);
         glDisable(GL_DEPTH_TEST);
         glFrontFace(GL_CCW);
     }
 
-    GLuint compile(GLenum type, const QByteArray &source)
+    GLuint compile(GLenum type, const QByteArray &source, const char *label)
     {
         const GLuint shader = glCreateShader(type);
         const char *text = source.constData();
@@ -455,16 +399,92 @@ private:
         GLint ok = 0;
         glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
         if (!ok) {
-            char log[1024];
+            char log[2048];
             glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-            qWarning("GltfMascot: shader compile failed: %s", log);
+            qWarning("GltfMascot: %s shader failed to compile:\n%s", label, log);
         }
         return shader;
     }
 
+    GLuint link(const QByteArray &vertex, const QByteArray &fragment, const char *label)
+    {
+        const GLuint vs = compile(GL_VERTEX_SHADER, vertex, label);
+        const GLuint fs = compile(GL_FRAGMENT_SHADER, fragment, label);
+        GLuint program = glCreateProgram();
+        glAttachShader(program, vs);
+        glAttachShader(program, fs);
+        glLinkProgram(program);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        GLint linked = 0;
+        glGetProgramiv(program, GL_LINK_STATUS, &linked);
+        if (!linked) {
+            char log[2048];
+            glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+            qWarning("GltfMascot: %s program failed to link:\n%s", label, log);
+            glDeleteProgram(program);
+            program = 0;
+        }
+        return program;
+    }
+
+    void compilePrograms()
+    {
+        releasePrograms();
+        m_shadersDirty = false;
+        const QByteArray header = "#version 300 es\n#define MAX_JOINTS " + QByteArray::number(m_maxJoints)
+            + "\n#define MAX_LIGHTS " + QByteArray::number(maxLights) + "\n";
+        const QByteArray vertex = header + builtinShader("skin.vert");
+        const QByteArray prelude = header + builtinShader("material.glsl");
+        if (!m_shaders.material.isEmpty())
+            m_material.id = link(vertex, prelude + "#line 1\n" + m_shaders.material, "custom material");
+        if (!m_material.id)
+            m_material.id = link(vertex, prelude + builtinShader("material.frag"), "built-in material");
+        if (m_material.id) {
+            const GLuint id = m_material.id;
+            glUniformBlockBinding(id, glGetUniformBlockIndex(id, "Joints"), 0);
+            m_material.viewProjection = glGetUniformLocation(id, "uViewProjection");
+            m_material.model = glGetUniformLocation(id, "uModel");
+            m_material.skinned = glGetUniformLocation(id, "uSkinned");
+            m_material.texture = glGetUniformLocation(id, "uTexture");
+            m_material.textured = glGetUniformLocation(id, "uTextured");
+            m_material.emissiveTexture = glGetUniformLocation(id, "uEmissiveTexture");
+            m_material.emissiveTextured = glGetUniformLocation(id, "uEmissiveTextured");
+            m_material.color = glGetUniformLocation(id, "uColor");
+            m_material.emissive = glGetUniformLocation(id, "uEmissive");
+            m_material.alphaMode = glGetUniformLocation(id, "uAlphaMode");
+            m_material.cutoff = glGetUniformLocation(id, "uCutoff");
+            m_material.unlit = glGetUniformLocation(id, "uUnlit");
+            m_material.light = glGetUniformLocation(id, "uLight");
+            m_material.ambient = glGetUniformLocation(id, "uAmbient");
+            m_material.lightColor = glGetUniformLocation(id, "uLightColor");
+            m_material.lightCount = glGetUniformLocation(id, "uLightCount");
+            m_material.lights = glGetUniformLocation(id, "uLights");
+            m_material.lightColors = glGetUniformLocation(id, "uLightColors");
+            m_material.time = glGetUniformLocation(id, "uTime");
+        }
+
+        const QByteArray billboard = header + builtinShader("billboard.vert");
+        const QByteArray effectPrelude = header + builtinShader("effect.glsl");
+        for (const QByteArray &source : m_shaders.effects) {
+            EffectProgram effect;
+            if (!source.isEmpty())
+                effect.id = link(billboard, effectPrelude + "#line 1\n" + source, "effect");
+            if (effect.id) {
+                effect.viewProjection = glGetUniformLocation(effect.id, "uViewProjection");
+                effect.center = glGetUniformLocation(effect.id, "uCenter");
+                effect.size = glGetUniformLocation(effect.id, "uSize");
+                effect.time = glGetUniformLocation(effect.id, "uTime");
+                effect.color = glGetUniformLocation(effect.id, "uColor");
+            }
+            m_effects.push_back(effect);
+        }
+        glGenVertexArrays(1, &m_emptyVao);
+    }
+
     void upload()
     {
-        release();
+        releaseGeometry();
         m_dirty = false;
         if (!m_model || !m_geometry)
             return;
@@ -472,61 +492,7 @@ private:
         GLint maxBlock = 16384;
         glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &maxBlock);
         m_maxJoints = std::clamp(std::max(m_model->maxJoints, 256), 1, int(maxBlock / 64));
-        const QByteArray vertex = "#version 300 es\n#define MAX_JOINTS " + QByteArray::number(m_maxJoints) + "\n" + vertexSource;
-        const QByteArray fragment = "#version 300 es\n" + QByteArray(fragmentSource);
-        const GLuint vs = compile(GL_VERTEX_SHADER, vertex);
-        const GLuint fs = compile(GL_FRAGMENT_SHADER, fragment);
-        m_program = glCreateProgram();
-        glAttachShader(m_program, vs);
-        glAttachShader(m_program, fs);
-        glLinkProgram(m_program);
-        glDeleteShader(vs);
-        glDeleteShader(fs);
-        GLint linked = 0;
-        glGetProgramiv(m_program, GL_LINK_STATUS, &linked);
-        if (!linked) {
-            char log[1024];
-            glGetProgramInfoLog(m_program, sizeof(log), nullptr, log);
-            qWarning("GltfMascot: program link failed: %s", log);
-            glDeleteProgram(m_program);
-            m_program = 0;
-            return;
-        }
-        glUniformBlockBinding(m_program, glGetUniformBlockIndex(m_program, "Joints"), 0);
-        m_uViewProjection = glGetUniformLocation(m_program, "uViewProjection");
-        m_uModel = glGetUniformLocation(m_program, "uModel");
-        m_uSkinned = glGetUniformLocation(m_program, "uSkinned");
-        m_uTexture = glGetUniformLocation(m_program, "uTexture");
-        m_uTextured = glGetUniformLocation(m_program, "uTextured");
-        m_uColor = glGetUniformLocation(m_program, "uColor");
-        m_uAlphaMode = glGetUniformLocation(m_program, "uAlphaMode");
-        m_uCutoff = glGetUniformLocation(m_program, "uCutoff");
-        m_uUnlit = glGetUniformLocation(m_program, "uUnlit");
-        m_uLight = glGetUniformLocation(m_program, "uLight");
-        m_uEmissiveTexture = glGetUniformLocation(m_program, "uEmissiveTexture");
-        m_uEmissiveTextured = glGetUniformLocation(m_program, "uEmissiveTextured");
-        m_uEmissive = glGetUniformLocation(m_program, "uEmissive");
-        m_uAmbient = glGetUniformLocation(m_program, "uAmbient");
-        m_uLightColor = glGetUniformLocation(m_program, "uLightColor");
-        m_uFlame = glGetUniformLocation(m_program, "uFlame");
-        m_uFlameColor = glGetUniformLocation(m_program, "uFlameColor");
-
-        const GLuint flameVs = compile(GL_VERTEX_SHADER, "#version 300 es\n" + QByteArray(flameVertexSource));
-        const GLuint flameFs = compile(GL_FRAGMENT_SHADER, "#version 300 es\n" + QByteArray(flameFragmentSource));
-        m_flameProgram = glCreateProgram();
-        glAttachShader(m_flameProgram, flameVs);
-        glAttachShader(m_flameProgram, flameFs);
-        glLinkProgram(m_flameProgram);
-        glDeleteShader(flameVs);
-        glDeleteShader(flameFs);
-        m_uFlameViewProjection = glGetUniformLocation(m_flameProgram, "uViewProjection");
-        m_uFlameCenter = glGetUniformLocation(m_flameProgram, "uCenter");
-        m_uFlameSize = glGetUniformLocation(m_flameProgram, "uSize");
-        m_uFlameTime = glGetUniformLocation(m_flameProgram, "uTime");
-        m_uFlameCore = glGetUniformLocation(m_flameProgram, "uCore");
-        m_uFlameMid = glGetUniformLocation(m_flameProgram, "uMid");
-        m_uFlameEdge = glGetUniformLocation(m_flameProgram, "uEdge");
-        glGenVertexArrays(1, &m_flameVao);
+        m_shadersDirty = true;
 
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
@@ -582,7 +548,7 @@ private:
         }
 
         const GLsizeiptr blockSize = GLsizeiptr(m_maxJoints) * 64;
-        for (size_t s = 0; s < m_model->skins.size(); ++s) {
+        for (size_t i = 0; i < m_model->skins.size(); ++i) {
             GLuint id = 0;
             glGenBuffers(1, &id);
             glBindBuffer(GL_UNIFORM_BUFFER, id);
@@ -597,7 +563,7 @@ private:
         m_geometry.reset();
     }
 
-    void release()
+    void releaseGeometry()
     {
         for (auto &mesh : m_meshes) {
             for (GpuPrimitive &p : mesh) {
@@ -616,15 +582,21 @@ private:
         if (m_fallbackBuffer)
             glDeleteBuffers(1, &m_fallbackBuffer);
         m_fallbackBuffer = 0;
-        if (m_program)
-            glDeleteProgram(m_program);
-        m_program = 0;
-        if (m_flameProgram)
-            glDeleteProgram(m_flameProgram);
-        m_flameProgram = 0;
-        if (m_flameVao)
-            glDeleteVertexArrays(1, &m_flameVao);
-        m_flameVao = 0;
+    }
+
+    void releasePrograms()
+    {
+        if (m_material.id)
+            glDeleteProgram(m_material.id);
+        m_material = {};
+        for (const EffectProgram &effect : m_effects) {
+            if (effect.id)
+                glDeleteProgram(effect.id);
+        }
+        m_effects.clear();
+        if (m_emptyVao)
+            glDeleteVertexArrays(1, &m_emptyVao);
+        m_emptyVao = 0;
     }
 
     QQuickWindow *m_window;
@@ -641,65 +613,23 @@ private:
 
     std::shared_ptr<const mascot::Model> m_model;
     std::shared_ptr<mascot::Geometry> m_geometry;
+    std::shared_ptr<const mascot::Rig> m_rig;
+    mascot::Settings m_settings;
+    mascot::ShaderSources m_shaders;
+    quint64 m_shaderRevision = 0;
+    bool m_shadersDirty = false;
     bool m_dirty = false;
-    int m_animation = -1;
-    int m_additive = -1;
-    float m_additiveWeight = 1;
-    double m_additivePosition = -1;
-    int m_blend = -1;
-    int m_blendAdditive = -1;
-    float m_blendWeight = 0;
-    double m_blendSweep = 0;
-    double m_blendSweepRange = 1;
-    std::vector<float> m_blendScale;
-    std::vector<int> m_stabilize;
-    std::vector<std::pair<int, int>> m_attachments;
     double m_time = 0;
-    float m_yaw = 0;
-    float m_fill = 0.9f;
-    bool m_unlit = false;
-    QVector3D m_ambient;
-    QVector3D m_lightColor;
-    QVector3D m_flameColor;
-    int m_flameBone = -1;
-    QVector3D m_flameOffset;
-    float m_flameSize = 0.12f;
-    float m_flameRadius = 2.5f;
-    float m_flameIntensity = 1;
-    int m_maxJoints = 1;
+    int m_maxJoints = 256;
 
     std::vector<std::vector<GpuPrimitive>> m_meshes;
     std::vector<GLuint> m_textures;
     std::vector<GLuint> m_skinBuffers;
     std::vector<float> m_palette;
     GLuint m_fallbackBuffer = 0;
-    GLuint m_program = 0;
-    GLint m_uViewProjection = -1;
-    GLint m_uModel = -1;
-    GLint m_uSkinned = -1;
-    GLint m_uTexture = -1;
-    GLint m_uTextured = -1;
-    GLint m_uColor = -1;
-    GLint m_uAlphaMode = -1;
-    GLint m_uCutoff = -1;
-    GLint m_uUnlit = -1;
-    GLint m_uLight = -1;
-    GLint m_uEmissiveTexture = -1;
-    GLint m_uEmissiveTextured = -1;
-    GLint m_uEmissive = -1;
-    GLint m_uAmbient = -1;
-    GLint m_uLightColor = -1;
-    GLint m_uFlame = -1;
-    GLint m_uFlameColor = -1;
-    GLuint m_flameProgram = 0;
-    GLuint m_flameVao = 0;
-    GLint m_uFlameViewProjection = -1;
-    GLint m_uFlameCenter = -1;
-    GLint m_uFlameSize = -1;
-    GLint m_uFlameTime = -1;
-    GLint m_uFlameCore = -1;
-    GLint m_uFlameMid = -1;
-    GLint m_uFlameEdge = -1;
+    MaterialProgram m_material;
+    std::vector<EffectProgram> m_effects;
+    GLuint m_emptyVao = 0;
 };
 
 GltfMascot::GltfMascot(QQuickItem *parent)
@@ -711,6 +641,10 @@ GltfMascot::GltfMascot(QQuickItem *parent)
     connect(this, &GltfMascot::sourceChanged, this, &GltfMascot::reload);
     connect(this, &GltfMascot::playingChanged, this, &GltfMascot::updateTimer);
     connect(this, &QQuickItem::visibleChanged, this, &GltfMascot::updateTimer);
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] {
+        refreshShaders();
+        update();
+    });
 }
 
 void GltfMascot::setSettings(const QVariantMap &settings)
@@ -720,6 +654,7 @@ void GltfMascot::setSettings(const QVariantMap &settings)
     const int textureSize = m_settings.textureSize;
     m_settingsMap = settings;
     m_settings = mascot::Settings::fromMap(settings);
+    refreshShaders();
     emit settingsChanged();
     if (m_model && m_settings.textureSize != textureSize) {
         reload();
@@ -728,6 +663,33 @@ void GltfMascot::setSettings(const QVariantMap &settings)
     resolveRig();
     updateTimer();
     update();
+}
+
+void GltfMascot::refreshShaders()
+{
+    QStringList paths;
+    const auto read = [&paths](const QString &path) {
+        if (path.isEmpty())
+            return QByteArray();
+        paths << path;
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            qWarning("GltfMascot: cannot read shader %s", qUtf8Printable(path));
+            return QByteArray();
+        }
+        return file.readAll();
+    };
+    m_shaders.material = read(m_settings.shader);
+    m_shaders.effects.clear();
+    for (const mascot::Effect &effect : m_settings.effects)
+        m_shaders.effects.push_back(read(effect.shader));
+    ++m_shaders.revision;
+    if (!m_watcher.files().isEmpty())
+        m_watcher.removePaths(m_watcher.files());
+    for (const QString &path : paths) {
+        if (QFile::exists(path))
+            m_watcher.addPath(path);
+    }
 }
 
 QSGNode *GltfMascot::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)

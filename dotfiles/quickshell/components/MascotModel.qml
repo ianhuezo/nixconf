@@ -5,6 +5,6 @@ GltfMascot {
     property Item host
 
     source: host?.source ?? ""
-    settings: host?.definition ?? ({})
+    settings: Object.assign({ directory: decodeURIComponent((host?.directory ?? "").replace(/^file:\/\//, "")) }, host?.definition ?? {})
     playing: host?.active ?? false
 }
