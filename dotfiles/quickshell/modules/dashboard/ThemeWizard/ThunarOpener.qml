@@ -1,13 +1,13 @@
+import Quickshell
 import Quickshell.Io
 
 Process {
     id: root
     //this is not in regular thunar, it's from the custom nix code patch
-    command: ["thunar", "--pipe-mode"]
+    command: ["thunar", "--pipe-mode", Quickshell.env("HOME") + "/Pictures"]
 
     signal closed(string filePath)
     signal error(string message)
-    signal finished(int exitCode)
 
     running: false
     stdout: SplitParser {
@@ -21,9 +21,5 @@ Process {
         onRead: data => {
             return `Failed to parse thunar selected path with error: ${data.trim()}`;
         }
-    }
-
-    onFinished: {
-        running = false;
     }
 }

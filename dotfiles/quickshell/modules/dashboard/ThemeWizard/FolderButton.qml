@@ -21,6 +21,7 @@ IconButton {
 
     ThunarOpener {
         id: fileExplorer
+        onRunningChanged: if (!running) root.opened(false)
         onClosed: path => {
             console.debug(`Got path ${path}`);
             root.opened(false);
