@@ -11,7 +11,7 @@ Item {
     anchors.fill: parent
     signal folderOpen(bool isOpen)
     readonly property var paletteData: ThemeDraft.theme ? Color.convertPaletteToArray(ThemeDraft.theme.palette) : Color.paletteData
-    readonly property var steps: ["Wallpaper", "Palette", "Apply"]
+    readonly property var steps: ["Wallpaper", "Palette", "Splash", "Apply"]
 
     Column {
         id: content
@@ -205,6 +205,38 @@ Item {
                     }
                 }
             }
+
+            Row {
+                visible: ThemeDraft.step === 2 && ThemeDraft.splashPicks.length > 0
+                anchors.centerIn: parent
+                spacing: 14
+
+                Repeater {
+                    model: ThemeDraft.splashPicks
+
+                    Rectangle {
+                        width: 58
+                        height: 212
+                        radius: 6
+                        color: Color.palette.base01
+                        border.width: index === ThemeDraft.splashChosen ? 2 : 0
+                        border.color: Color.palette.base0D
+
+                        CroppedImage {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            source: modelData.thumb
+                            crop: modelData
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ThemeDraft.splashChosen = index
+                        }
+                    }
+                }
+            }
         }
 
         StackLayout {
@@ -255,6 +287,14 @@ Item {
                     font.family: AppearanceConfig.font.ui
                     font.pixelSize: AppearanceConfig.font.size.sm
                 }
+            }
+
+            Text {
+                verticalAlignment: Text.AlignVCenter
+                text: ThemeDraft.searching ? "Finding splash art..." : ThemeDraft.splashPicks.length ? "Pick the art for the splash panel" : ThemeDraft.theme ? "No splash art found; the current one stays" : "Generate a palette first"
+                color: Color.palette.base04
+                font.family: AppearanceConfig.font.ui
+                font.pixelSize: AppearanceConfig.font.size.sm
             }
 
             Row {

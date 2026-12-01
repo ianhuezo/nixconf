@@ -31,6 +31,7 @@ IconButton {
         }
         const jobId = Jobs.JobManager.enqueueJob("GenerateAIColor", [wallpaperPath], "ai-color-gen", result => {
             ThemeDraft.generating = false;
+            ThemeDraft.searching = !!(result && result.success);
             if (result && result.success) {
                 ThemeDraft.variants = result.variants;
                 ThemeDraft.chosen = 0;
@@ -39,7 +40,11 @@ IconButton {
         });
         if (jobId !== -1) {
             ThemeDraft.generating = true;
-            lastJobId = jobId;
+            lastJobId = Jobs.JobManager.enqueueJob("SplashSearch", [], "splash-search", result => {
+                ThemeDraft.searching = false;
+                ThemeDraft.splashPicks = result.picks;
+                ThemeDraft.splashChosen = 0;
+            }, jobId);
         }
     }
 

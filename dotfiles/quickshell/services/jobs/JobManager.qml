@@ -14,7 +14,8 @@ Singleton {
             "YoutubeConversion": "YoutubeConversionJob.qml",
             "SaveAIColorFile": "SaveAIColorFileJob.qml",
             "ApplyAIColor": "ApplyAIColorJob.qml",
-            "GenerateAIColor": "GenerateAIColorJob.qml"
+            "GenerateAIColor": "GenerateAIColorJob.qml",
+            "SplashSearch": "SplashSearchJob.qml"
         })
 
     // Job ID counter

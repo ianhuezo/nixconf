@@ -56,6 +56,8 @@ Singleton {
         readonly property string saveMP3: root.getScriptPath('yt_to_mp3/create_mp3_metadata.sh')
         readonly property string extractMP3AlbumImage: root.getScriptPath('yt_to_mp3/extract_mp3_image.sh')
         readonly property string generateClaudeWallpaper: root.getScriptPath('ai_color_creator/generate_claude_wallpaper.sh')
+        readonly property string splashSearch: root.getScriptPath('ai_color_creator/splash_search.sh')
+        readonly property string cutSplash: root.getScriptPath('ai_color_creator/cut_splash.sh')
     }
 
     readonly property QtObject environment: QtObject {
