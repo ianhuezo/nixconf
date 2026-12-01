@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
+import QtQuick.Effects
 import Quickshell.Widgets
 import qs.services
 import qs.services.jobs as Jobs
@@ -19,26 +21,132 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 14
 
-        Row {
+        Item {
+            id: chips
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 28
+            width: chipRow.width
+            height: chipRow.height
+            readonly property Item current: chipRepeater.count ? chipRepeater.itemAt(ThemeDraft.step) : null
+            readonly property real toLeft: current?.x ?? 0
+            readonly property real toRight: toLeft + (current?.width ?? 0)
+            property real leftEdge: toLeft
+            property real rightEdge: toRight
+            property bool ready: false
+            readonly property real restWidth: toRight - toLeft
+            readonly property real fillWidth: Math.max(1, rightEdge - leftEdge)
+            readonly property real fill: Math.max(0.15, Math.min(1, Math.pow(restWidth / fillWidth, 2)))
+            readonly property real surface: height * (0.12 + 0.76 * (1 - fill))
+            readonly property real amp: Math.min(4, Math.abs(fillWidth - restWidth) * 0.08)
+            readonly property var wave: {
+                const points = [];
+                for (let i = 0; i <= 24; i++) {
+                    const x = leftEdge + fillWidth * i / 24;
+                    points.push(Qt.point(x, surface + amp * Math.sin(x / 4 + (leftEdge + rightEdge) / 9)));
+                }
+                points.push(Qt.point(rightEdge, height), Qt.point(leftEdge, height));
+                return points;
+            }
 
-            Repeater {
-                model: root.steps
+            function go(index) {
+                const forward = index > ThemeDraft.step;
+                const lead = forward ? rightSpring : leftSpring;
+                const trail = forward ? leftSpring : rightSpring;
+                lead.spring = 1.4;
+                lead.damping = 0.3;
+                trail.spring = 0.6;
+                trail.damping = 0.2;
+                ThemeDraft.step = index;
+            }
 
-                Text {
-                    text: (index + 1) + "  " + modelData
-                    color: index === ThemeDraft.step ? Color.palette.base0D : Color.palette.base04
-                    font.family: AppearanceConfig.font.ui
-                    font.pixelSize: AppearanceConfig.font.size.sm
-                    font.bold: index === ThemeDraft.step
+            Component.onCompleted: Qt.callLater(() => ready = true)
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ThemeDraft.step = index
+            Behavior on leftEdge {
+                enabled: chips.ready
+
+                SpringAnimation {
+                    id: leftSpring
+                    spring: 1.4
+                    damping: 0.3
+                    epsilon: 0.1
+                }
+            }
+
+            Behavior on rightEdge {
+                enabled: chips.ready
+
+                SpringAnimation {
+                    id: rightSpring
+                    spring: 1.4
+                    damping: 0.3
+                    epsilon: 0.1
+                }
+            }
+
+            component ChipText: Text {
+                font.family: AppearanceConfig.font.ui
+                font.pixelSize: AppearanceConfig.font.size.sm
+                font.weight: Font.DemiBold
+            }
+
+            Row {
+                id: chipRow
+                spacing: 28
+
+                Repeater {
+                    id: chipRepeater
+                    model: root.steps
+
+                    ChipText {
+                        text: (index + 1) + "  " + modelData
+                        color: Color.palette.base04
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: chips.go(index)
+                        }
                     }
                 }
+            }
+
+            Row {
+                id: fillRow
+                visible: false
+                layer.enabled: true
+                spacing: chipRow.spacing
+
+                Repeater {
+                    model: root.steps
+
+                    ChipText {
+                        text: (index + 1) + "  " + modelData
+                        color: Color.palette.base0D
+                    }
+                }
+            }
+
+            Shape {
+                id: waveMask
+                width: chips.width
+                height: chips.height
+                visible: false
+                layer.enabled: true
+
+                ShapePath {
+                    fillColor: "white"
+                    strokeWidth: -1
+
+                    PathPolyline {
+                        path: chips.wave
+                    }
+                }
+            }
+
+            MultiEffect {
+                anchors.fill: fillRow
+                source: fillRow
+                maskEnabled: true
+                maskSource: waveMask
             }
         }
 
