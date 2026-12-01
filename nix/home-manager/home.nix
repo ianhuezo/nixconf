@@ -109,7 +109,7 @@ in
       minimizeToTray = false;
     };
   };
-  xdg.configFile."vesktop/settings.json".force = true;
+  home.file."${config.xdg.configHome}/vesktop/settings.json".force = true;
 
   home.activation.syncplayPlayerPath = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     cfg="${config.xdg.configHome}/syncplay.ini"
