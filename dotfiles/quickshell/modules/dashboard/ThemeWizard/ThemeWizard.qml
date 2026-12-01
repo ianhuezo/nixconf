@@ -13,8 +13,16 @@ Item {
     property string imagePath: ""
     property var paletteData: Color.paletteData
     property var aiGeneratedTheme: null
+    property var variants: []
+    property int chosen: 0
     property int step: 0
     readonly property var steps: ["Wallpaper", "Palette", "Apply"]
+
+    function choose(i) {
+        chosen = i;
+        aiGeneratedTheme = variants[i];
+        paletteData = Color.convertPaletteToArray(variants[i].palette);
+    }
 
     Column {
         id: content
@@ -145,6 +153,68 @@ Item {
                 font.family: AppearanceConfig.font.ui
                 font.pixelSize: AppearanceConfig.font.size.md
             }
+
+            Column {
+                visible: root.step === 1 && root.variants.length > 0
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 10
+                spacing: 6
+
+                Repeater {
+                    model: root.variants
+
+                    Rectangle {
+                        width: parent.width
+                        height: 30
+                        radius: 6
+                        color: Qt.rgba(Color.palette.base01.r, Color.palette.base01.g, Color.palette.base01.b, 0.85)
+                        border.width: index === root.chosen ? 2 : 0
+                        border.color: Color.palette.base0D
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 10
+                            spacing: 5
+
+                            Text {
+                                width: 130
+                                elide: Text.ElideRight
+                                text: modelData.name
+                                color: Color.palette.base05
+                                font.family: AppearanceConfig.font.ui
+                                font.pixelSize: AppearanceConfig.font.size.sm
+                            }
+
+                            Repeater {
+                                model: Color.convertPaletteToArray(modelData.palette).slice(0, 16)
+
+                                Rectangle {
+                                    width: 11
+                                    height: 11
+                                    radius: 6
+                                    color: modelData.color
+                                }
+                            }
+
+                            Text {
+                                readonly property real ratio: Color.contrast(modelData.palette.base05, modelData.palette.base00)
+                                text: ratio.toFixed(1) + ":1"
+                                color: ratio >= 4.5 ? Color.palette.base0B : Color.palette.base08
+                                font.family: AppearanceConfig.font.ui
+                                font.pixelSize: AppearanceConfig.font.size.xs
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.choose(index)
+                        }
+                    }
+                }
+            }
         }
 
         StackLayout {
@@ -181,9 +251,9 @@ Item {
                     id: generateColors
                     wallpaperPath: root.imagePath
                     toolTipContainer: root
-                    onColorsGenerated: jsonColors => {
-                        root.paletteData = Color.convertPaletteToArray(jsonColors.palette);
-                        root.aiGeneratedTheme = jsonColors;
+                    onColorsGenerated: list => {
+                        root.variants = list;
+                        root.choose(0);
                     }
                 }
 

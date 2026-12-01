@@ -82,7 +82,8 @@ Jobs.BaseJob {
                         _updateProgress(outcome.progress, outcome.message);
                         _setCompleted({
                             success: true,
-                            colorData: outcome.data,
+                            colorData: outcome.data.variants?.[0] ?? outcome.data,
+                            variants: outcome.data.variants ?? [outcome.data],
                             wallpaperPath: wallpaperPath
                         });
                         break;

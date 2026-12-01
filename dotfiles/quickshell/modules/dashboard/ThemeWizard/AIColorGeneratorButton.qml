@@ -33,7 +33,7 @@ IconButton {
         }
         const jobId = Jobs.JobManager.enqueueJob("GenerateAIColor", [wallpaperPath], "ai-color-gen", result => {
             if (result && result.success)
-                root.colorsGenerated(result.colorData);
+                root.colorsGenerated(result.variants);
             root.queuedJob = null;
         });
         if (jobId !== -1) {

@@ -159,6 +159,12 @@ Singleton {
         }
     }
 
+    function contrast(a, b) {
+        const lum = hex => getLuminance({ r: parseInt(hex.slice(1, 3), 16) / 255, g: parseInt(hex.slice(3, 5), 16) / 255, b: parseInt(hex.slice(5, 7), 16) / 255 });
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
     function getLuminance(color) {
         var r = color.r;
         var g = color.g;

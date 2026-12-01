@@ -93,7 +93,11 @@ If the wallpaper is:
 ---
 
 ## Output
-Return ONLY valid JSON:
+Return ONLY valid JSON: an object `{ "variants": [ ... ] }` holding three themes shaped like the one below, each with its own slug and name:
+1. faithful: the wallpaper's colours as they are
+2. vivid: same mood, more saturated accents
+3. soft: same mood, muted accents and gentler contrast
+
 ```json
 {
   "slug": "theme-name",
@@ -129,4 +133,4 @@ Return ONLY valid JSON:
 }
 ```
 
-**Now analyze the wallpaper. Extract its true color story. Generate the JSON.**
+**Now analyze the wallpaper. Extract its true color story. Generate the three variants.**
