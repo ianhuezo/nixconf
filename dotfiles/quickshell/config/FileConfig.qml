@@ -72,15 +72,10 @@ Singleton {
         readonly property string downloadYoutube: root.getScriptPath('yt_to_mp3/youtube_dl.sh')
         readonly property string saveMP3: root.getScriptPath('yt_to_mp3/create_mp3_metadata.sh')
         readonly property string extractMP3AlbumImage: root.getScriptPath('yt_to_mp3/extract_mp3_image.sh')
-        readonly property string generateWallpaper: root.getScriptPath('ai_color_creator/generate_wallpaper.sh')
         readonly property string generateClaudeWallpaper: root.getScriptPath('ai_color_creator/generate_claude_wallpaper.sh')
-        readonly property string generateAIColorPrompt: root.getScriptPath('ai_color_creator/prompt.md')
-        readonly property string kmeansColors: root.getScriptPath('kmeans_colors/kmeans.sh')
-        readonly property string hybridColors: root.getScriptPath('hybrid_colors/hybrid_extract.sh')
     }
 
     readonly property QtObject environment: QtObject {
-        readonly property string geminiAPIKeyPath: root.getEnvironmentPath('gemini/api.json')
         readonly property string wallhavenAPIKeyPath: root.getEnvironmentPath('wallhaven/api.json')
     }
 }
