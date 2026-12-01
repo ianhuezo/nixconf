@@ -23,7 +23,7 @@ Singleton {
     readonly property string dashboardAppLauncher: asset("dashboardAppLauncher", "frieren/mimic.png")
     readonly property string youtubeConverter: asset("youtubeConverter", "global/youtube.png")
     readonly property string downloadingVideoMP3: asset("downloadingVideoMP3", "frieren/fern-pout.gif")
-    readonly property string themeChooser: asset("themeChooser", "frieren/lookup.png")
+    readonly property string themeWizard: asset("themeWizard", "frieren/lookup.png")
 
     function getIconPath(iconName) {
         //for icons that are not from font packages
