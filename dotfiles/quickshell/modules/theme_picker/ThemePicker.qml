@@ -95,8 +95,8 @@ Scope {
                     focus: picker.active
                     model: picker.themes
                     pathItemCount: Math.min(6, count)
-                    preferredHighlightBegin: 0
-                    preferredHighlightEnd: 0
+                    preferredHighlightBegin: 0.5
+                    preferredHighlightEnd: 0.5
                     highlightRangeMode: PathView.StrictlyEnforceRange
                     snapMode: PathView.SnapToItem
                     onCountChanged: Qt.callLater(() => {
@@ -113,12 +113,12 @@ Scope {
 
                     path: Path {
                         startX: carousel.width / 2
-                        startY: carousel.height * 0.6
-                        PathAttribute { name: "depth"; value: 1 }
-                        PathArc { x: carousel.width / 2; y: carousel.height * 0.24; radiusX: carousel.radiusX; radiusY: carousel.radiusY; direction: PathArc.Counterclockwise }
+                        startY: carousel.height * 0.24
                         PathAttribute { name: "depth"; value: 0 }
                         PathArc { x: carousel.width / 2; y: carousel.height * 0.6; radiusX: carousel.radiusX; radiusY: carousel.radiusY; direction: PathArc.Counterclockwise }
                         PathAttribute { name: "depth"; value: 1 }
+                        PathArc { x: carousel.width / 2; y: carousel.height * 0.24; radiusX: carousel.radiusX; radiusY: carousel.radiusY; direction: PathArc.Counterclockwise }
+                        PathAttribute { name: "depth"; value: 0 }
                     }
 
                     delegate: Column {
@@ -128,7 +128,7 @@ Scope {
                         readonly property real depth: PathView.depth
                         spacing: 10
                         scale: 0.5 + 0.5 * depth
-                        opacity: 0.3 + 0.7 * depth
+                        opacity: depth
                         z: depth
 
                         ClippingRectangle {
