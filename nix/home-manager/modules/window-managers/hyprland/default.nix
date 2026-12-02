@@ -32,8 +32,6 @@ let
     sleep 1
     swww-daemon &
     sleep 1
-    swww img ${config.home.homeDirectory}/Pictures/frieren.png --transition-type any & disown
-    sleep 1
     # Other startup commands
     dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
     nm-applet --indicator & disown
