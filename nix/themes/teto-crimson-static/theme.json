@@ -1,0 +1,68 @@
+{
+  "author": "AI Assistant",
+  "name": "Teto Crimson Static",
+  "palette": {
+    "base00": "#1c1517",
+    "base01": "#261c1e",
+    "base02": "#342628",
+    "base03": "#4d3a3b",
+    "base04": "#8e8290",
+    "base05": "#c4bcc6",
+    "base06": "#d8d0d6",
+    "base07": "#ece6e8",
+    "base08": "#d8342c",
+    "base09": "#c55a34",
+    "base0A": "#c09858",
+    "base0B": "#a8a070",
+    "base0C": "#a09cb8",
+    "base0D": "#e2706a",
+    "base0E": "#b0688a",
+    "base0F": "#8c2a30",
+    "base10": "#151012",
+    "base11": "#0e0a0b",
+    "base12": "#f04a3e",
+    "base13": "#d8b070",
+    "base14": "#c2ba88",
+    "base15": "#bcb8d2",
+    "base16": "#f08e86",
+    "base17": "#c886a4"
+  },
+  "slug": "teto-crimson-static",
+  "variant": "dark",
+  "wallpaper": "/home/ianh/Pictures/kasane_teto.jpg",
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/teto-crimson-static/assets/workspace.png",
+    "iconOff": "/etc/nixos/nix/themes/teto-crimson-static/assets/workspace-off.png",
+    "animation": {
+      "duration": 400,
+      "easing": "inOutQuad",
+      "loops": 1,
+      "origin": "center",
+      "scaleY": [
+        [
+          0,
+          1
+        ],
+        [
+          0.4,
+          0.1,
+          "inQuad"
+        ],
+        [
+          0.55,
+          0.1
+        ],
+        [
+          1,
+          1,
+          "outBack"
+        ]
+      ]
+    }
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/teto-crimson-static/assets/splash.jpg"
+  },
+  "splashSource": "https://jp.pinterest.com/ideas/%E9%87%8D%E9%9F%B3%E3%83%86%E3%83%88-%E3%82%A4%E3%83%A9%E3%82%B9%E3%83%88/929533093162/"
+}
