@@ -17,6 +17,29 @@ Jobs.BaseJob {
     // Internal process holder
     property var generatorProcess: null
 
+    function renderPixelIcons(data) {
+        const variants = data.variants ?? [data];
+        let output = "";
+        const render = _createProcess([FileConfig.scripts.pixelIcons.replace(/^file:\/\//, ""), JSON.stringify({ variants: variants, pixelIcons: data.pixelIcons ?? [] })], chunk => output += chunk, null, () => {
+            let pixels = [];
+            try {
+                pixels = JSON.parse(output);
+            } catch (e) {
+                console.warn("Pixel icons could not be rendered");
+            }
+            _setCompleted({
+                success: true,
+                colorData: Object.assign({}, variants[0], pixels.length ? { workspace: { file: pixels[0].files[0].on, fileOff: pixels[0].files[0].off } } : {}),
+                variants: variants,
+                splashQueries: data.splashQueries ?? [],
+                stickerTags: data.stickerTags ?? [],
+                pixelPicks: pixels,
+                wallpaperPath: wallpaperPath
+            });
+        });
+        render.running = true;
+    }
+
     function execute() {
         if (!wallpaperPath || wallpaperPath.length === 0) {
             _setFailed("No wallpaper path provided");
@@ -80,14 +103,7 @@ Jobs.BaseJob {
                         break;
                     case "success":
                         _updateProgress(outcome.progress, outcome.message);
-                        _setCompleted({
-                            success: true,
-                            colorData: outcome.data.variants?.[0] ?? outcome.data,
-                            variants: outcome.data.variants ?? [outcome.data],
-                            splashQueries: outcome.data.splashQueries ?? [],
-                            stickerTags: outcome.data.stickerTags ?? [],
-                            wallpaperPath: wallpaperPath
-                        });
+                        renderPixelIcons(outcome.data);
                         break;
                 }
             },

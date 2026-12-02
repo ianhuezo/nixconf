@@ -22,15 +22,16 @@ Jobs.BaseJob {
         const theme = Object.assign({}, colorData, wallpaperPath ? { wallpaper: wallpaperPath } : {});
         const splash = theme.splash;
         const sticker = theme.workspace?.file ?? "";
+        const stickerOff = theme.workspace?.fileOff ?? "";
         delete theme.splash;
         delete theme.workspace;
         const targetPath = `${filePath}/${slug}/theme.json`;
         const splashPath = `${filePath}/${slug}/assets/splash.jpg`;
         if (sticker)
-            theme.workspaces = Object.assign({ offColor: "base04" }, theme.workspaces, { icon: `${filePath}/${slug}/assets/workspace.png` });
+            theme.workspaces = Object.assign({ offColor: "base04" }, theme.workspaces, { icon: `${filePath}/${slug}/assets/workspace.png` }, stickerOff ? { iconOff: `${filePath}/${slug}/assets/workspace-off.png` } : {});
 
         function write() {
-            const writer = _createProcess(["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -z "$3" ] || { mkdir -p "$(dirname "$1")/assets" && cp "$3" "$(dirname "$1")/assets/workspace.png"; }; } && printf "%s\\n" "$2" > "$1" && { git -C "$(dirname "$1")" add --intent-to-add "$(dirname "$1")" 2>/dev/null || true; }', "sh", targetPath, JSON.stringify(theme, null, 2), sticker], null, data => console.error("Write error:", data), exitCode => {
+            const writer = _createProcess(["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -z "$3" ] || { mkdir -p "$(dirname "$1")/assets" && cp "$3" "$(dirname "$1")/assets/workspace.png" && { [ -z "$4" ] || cp "$4" "$(dirname "$1")/assets/workspace-off.png"; }; }; } && printf "%s\\n" "$2" > "$1" && { git -C "$(dirname "$1")" add --intent-to-add "$(dirname "$1")" 2>/dev/null || true; }', "sh", targetPath, JSON.stringify(theme, null, 2), sticker, stickerOff], null, data => console.error("Write error:", data), exitCode => {
                 if (exitCode === 0)
                     _setCompleted({ success: true, filePath: targetPath, folderName: slug, colorData: colorData, wallpaperPath: wallpaperPath });
                 else

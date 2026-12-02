@@ -38,6 +38,8 @@ IconButton {
                 ThemeDraft.chosen = 0;
                 ThemeDraft.splashQueries = result.splashQueries;
                 ThemeDraft.stickerTags = result.stickerTags;
+                ThemeDraft.pixelPicks = result.pixelPicks;
+                ThemeDraft.iconChosen = 0;
             }
         });
         if (jobId !== -1) {
@@ -50,7 +52,6 @@ IconButton {
             lastJobId = Jobs.JobManager.enqueueJob("ArtSearch", ["sticker"], "sticker-search", result => {
                 ThemeDraft.stickerSearching = false;
                 ThemeDraft.stickerPicks = result.picks;
-                ThemeDraft.stickerChosen = 0;
             }, splash);
         }
     }

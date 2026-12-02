@@ -347,7 +347,7 @@ Item {
             }
 
             Column {
-                visible: ThemeDraft.step === 3 && ThemeDraft.stickerPicks.length > 0
+                visible: ThemeDraft.step === 3 && ThemeDraft.workspaceOptions.length > 0
                 anchors.centerIn: parent
                 spacing: 18
 
@@ -370,7 +370,7 @@ Item {
                                 size: 20
                                 on: index === 2
                                 colors: ThemeDraft.theme?.palette ?? Color.palette
-                                workspaces: ({ icon: ThemeDraft.stickerPicks[ThemeDraft.stickerChosen]?.file ?? "", offColor: "base04" })
+                                workspaces: ({ icon: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.file ?? "", iconOff: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.fileOff ?? "", offColor: "base04" })
                             }
                         }
                     }
@@ -381,27 +381,28 @@ Item {
                     spacing: 14
 
                     Repeater {
-                        model: ThemeDraft.stickerPicks
+                        model: ThemeDraft.workspaceOptions
 
                         Rectangle {
                             width: 64
                             height: 64
                             radius: 8
                             color: ThemeDraft.theme?.palette.base01 ?? Color.palette.base01
-                            border.width: index === ThemeDraft.stickerChosen ? 2 : 0
+                            border.width: index === ThemeDraft.iconChosen ? 2 : 0
                             border.color: Color.palette.base0D
 
                             Image {
                                 anchors.fill: parent
-                                anchors.margins: 6
+                                anchors.margins: modelData.fileOff ? 2 : 6
                                 source: modelData.file
+                                smooth: !modelData.fileOff
                                 fillMode: Image.PreserveAspectFit
                             }
 
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ThemeDraft.stickerChosen = index
+                                onClicked: ThemeDraft.iconChosen = index
                             }
                         }
                     }
@@ -469,7 +470,7 @@ Item {
 
             Text {
                 verticalAlignment: Text.AlignVCenter
-                text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.stickerPicks.length ? "Pick the workspace icon: lit is the active workspace" : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate a palette first"
+                text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.workspaceOptions.length ? "Pick the workspace icon: lit is the active workspace" : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate a palette first"
                 color: Color.palette.base04
                 font.family: AppearanceConfig.font.ui
                 font.pixelSize: AppearanceConfig.font.size.sm

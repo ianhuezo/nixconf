@@ -6,7 +6,7 @@ import QtQuick
 Singleton {
     id: root
     readonly property string dir: "/tmp/theme-wizard"
-    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath", "splashQueries", "splashPicks", "splashChosen", "stickerTags", "stickerPicks", "stickerChosen"]
+    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath", "splashQueries", "splashPicks", "splashChosen", "stickerTags", "stickerPicks", "pixelPicks", "iconChosen"]
     property string imagePath: ""
     property var variants: []
     property var splashQueries: []
@@ -14,7 +14,9 @@ Singleton {
     property int splashChosen: 0
     property var stickerTags: []
     property var stickerPicks: []
-    property int stickerChosen: 0
+    property var pixelPicks: []
+    property int iconChosen: 0
+    readonly property var workspaceOptions: pixelPicks.map(p => ({ name: p.name, file: p.files[chosen]?.on ?? p.files[0].on, fileOff: p.files[chosen]?.off ?? p.files[0].off })).concat(stickerPicks)
     property int chosen: 0
     property int step: 0
     property string savedPath: ""
@@ -22,7 +24,7 @@ Singleton {
     property bool searching: false
     property bool stickerSearching: false
     property bool restored: false
-    readonly property var theme: variants.length ? Object.assign({}, variants[chosen], splashPicks.length ? { splash: splashPicks[splashChosen] } : {}, stickerPicks.length ? { workspace: stickerPicks[stickerChosen] } : {}) : null
+    readonly property var theme: variants.length ? Object.assign({}, variants[chosen], splashPicks.length ? { splash: splashPicks[splashChosen] } : {}, workspaceOptions.length ? { workspace: workspaceOptions[iconChosen] } : {}) : null
 
     function pick(path) {
         imagePath = path;
@@ -31,6 +33,8 @@ Singleton {
         splashPicks = [];
         stickerTags = [];
         stickerPicks = [];
+        pixelPicks = [];
+        iconChosen = 0;
         chosen = 0;
         savedPath = "";
         step = 1;
@@ -52,7 +56,8 @@ Singleton {
     onSplashChosenChanged: Qt.callLater(save)
     onStickerTagsChanged: Qt.callLater(save)
     onStickerPicksChanged: Qt.callLater(save)
-    onStickerChosenChanged: Qt.callLater(save)
+    onPixelPicksChanged: Qt.callLater(save)
+    onIconChosenChanged: Qt.callLater(save)
     onChosenChanged: Qt.callLater(save)
     onStepChanged: Qt.callLater(save)
     onSavedPathChanged: Qt.callLater(save)
