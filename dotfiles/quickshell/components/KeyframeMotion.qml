@@ -29,7 +29,7 @@ NumberAnimation {
     from: 0
     to: 1
     duration: (spec.duration ?? 900) / speed
-    loops: spec.loops < 0 ? Animation.Infinite : spec.loops ?? 1
+    loops: spec.loops < 0 ? 3 : Math.min(spec.loops ?? 1, 3)
     onStopped: t = 0
 
     function sample(keys, rest, t) {

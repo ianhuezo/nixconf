@@ -22,7 +22,7 @@ Item {
         Rotation { origin.x: root.pivot.x; origin.y: root.pivot.y; angle: motion.angle },
         Translate { x: motion.dx; y: motion.dy }
     ]
-    onOnChanged: on ? motion.restart() : motion.loops < 0 ? motion.stop() : null
+    onOnChanged: if (on) motion.restart()
     onWorkspacesChanged: if (on) Qt.callLater(motion.restart)
     Component.onCompleted: if (on) motion.start()
 
