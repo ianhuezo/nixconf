@@ -11,6 +11,7 @@ Item {
     property var colors: Color.palette
     property alias motion: motion
     readonly property string off: workspaces.iconOff ?? ""
+    readonly property string file: on || !off ? (workspaces.icon ?? FileConfig.icons.workspace) : off
     readonly property point pivot: ({ center: Qt.point(size / 2, size / 2), bottom: Qt.point(size / 2, size), left: Qt.point(0, size / 2), right: Qt.point(size, size / 2) })[motion.spec.origin] ?? Qt.point(size / 2, 0)
     width: size
     height: size
@@ -36,7 +37,7 @@ Item {
         sourceSize: Qt.size(root.size * 1.5, root.size * 1.5)
         fillMode: Image.PreserveAspectFit
         mipmap: true
-        source: root.on || !root.off ? (root.workspaces.icon ?? FileConfig.icons.workspace) : root.off
+        source: root.file && root.file + "?" + Color.loads
         layer.enabled: true
         layer.effect: MultiEffect {
             colorization: root.on || root.off ? 0 : 1

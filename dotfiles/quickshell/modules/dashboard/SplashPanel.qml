@@ -26,6 +26,6 @@ ClippingRectangle {
 
     CroppedImage {
         anchors.fill: parent
-        source: FileConfig.splashArtPath
+        source: FileConfig.splashArtPath + "?" + Color.loads
     }
 }

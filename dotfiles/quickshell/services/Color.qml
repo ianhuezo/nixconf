@@ -7,6 +7,7 @@ Singleton {
     id: root
 
     property var theme: ({})
+    property int loads: 0
 
     Component.onCompleted: {
         const slug = activeFile.text().match(/\.\/([\w-]+)\/theme\.json/)?.[1] ?? "dark-ethereal";
@@ -113,6 +114,7 @@ Singleton {
                 return false;
             }
             root.theme = themeData;
+            loads++;
             for (const key of baseKeys)
                 palette[key] = themeData.palette[key] ?? themeData.palette[base24Fallback[key]] ?? palette[key];
             console.log("Theme loaded successfully:", path);

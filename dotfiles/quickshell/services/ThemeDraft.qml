@@ -62,6 +62,7 @@ Singleton {
     onChosenChanged: Qt.callLater(save)
     onStepChanged: Qt.callLater(save)
     onSavedPathChanged: Qt.callLater(save)
+    onThemeChanged: if (restored) savedPath = ""
 
     Component.onCompleted: {
         try {
