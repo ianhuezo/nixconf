@@ -10,7 +10,7 @@ Singleton {
     property string currentWallpaperPath: ""
 
     // Update wallpaper using swww
-    function updateWallpaper(wallpaperPath) {
+    function updateWallpaper(wallpaperPath, instant) {
         if (!wallpaperPath || wallpaperPath.length === 0) {
             console.warn("No wallpaper path provided");
             return;
@@ -24,7 +24,7 @@ Singleton {
         currentWallpaperPath = wallpaperPath;
 
         // Use swww img to set wallpaper
-        swwwUpdater.command = ["swww", "img", wallpaperPath];
+        swwwUpdater.command = ["swww", "img", wallpaperPath].concat(instant ? ["--transition-type", "none"] : []);
         swwwUpdater.running = true;
     }
 
