@@ -5,6 +5,7 @@ import Qt.labs.platform 1.1
 import QtQuick.Effects
 import qs.config
 import qs.services
+import qs.components
 
 Column {
     id: hyprlandWindowDisplay
@@ -60,25 +61,10 @@ Column {
                     workspaceRow.registerSwingAnimation(index, swingAnimation);
                 }
 
-                Image {
-                    id: lampIcon
-                    readonly property bool on: (index + 1) === activeWsId
-                    readonly property string off: Color.theme.workspaces?.iconOff ?? ""
+                WorkspaceIcon {
                     anchors.centerIn: parent
-                    sourceSize: Qt.size(parent.width * 1.5, parent.height * 1.5)
-                    fillMode: Image.PreserveAspectFit
-                    mipmap: true
-                    source: on || !off ? (Color.theme.workspaces?.icon ?? FileConfig.icons.workspace) : off
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        colorization: lampIcon.on || lampIcon.off ? 0 : 1
-                        colorizationColor: Color.palette[Color.theme.workspaces?.offColor ?? "base08"]
-                        brightness: lampIcon.on ? 0.1 : 0
-                        shadowEnabled: lampIcon.on || !lampIcon.off
-                        shadowColor: lampIcon.on ? Color.palette.base09 : colorizationColor
-                        shadowBlur: lampIcon.on ? 1.0 : 0.5
-                        shadowOpacity: lampIcon.on ? 1 : 0.5
-                    }
+                    size: parent.width
+                    on: (index + 1) === activeWsId
                 }
 
                 SequentialAnimation {
