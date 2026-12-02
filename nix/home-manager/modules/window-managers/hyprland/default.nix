@@ -28,9 +28,11 @@ let
   quickshellPath = "/etc/nixos/dotfiles/quickshell/shell.qml";
   startupScript = pkgs.pkgs.writeShellScriptBin "start" ''
     xrandr --output DP-2 --primary & disown
-    swww-daemon &
-    for _ in {1..50}; do swww query 2>/dev/null | grep -q image && break; sleep 0.1; done
     hyprlock & disown
+    sleep 1
+    swww-daemon &
+    sleep 1
+    swww img ${config.home.homeDirectory}/Pictures/frieren.png --transition-type any & disown
     sleep 1
     # Other startup commands
     dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
@@ -121,6 +123,7 @@ in
           # the blur off the fully transparent gaps and rounded corners.
           # "match:namespace ^(quickshell-bar)$, blur on"
           # "match:namespace ^(quickshell-bar)$, ignore_alpha 0.1"
+          "match:namespace ^(swww-daemon)$, no_anim on"
         ];
         workspace = [
           "1,monitor:${rightMonitor},default:true"
