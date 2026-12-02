@@ -44,6 +44,10 @@ in
                   hide_cursor = true
               }
 
+              animations {
+                  enabled = false
+              }
+
               # INPUT FIELD
               input-field {
                   monitor =
