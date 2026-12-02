@@ -32,8 +32,8 @@
   "wallpaper": "/home/ianh/Pictures/kasane_teto.jpg",
   "workspaces": {
     "offColor": "base04",
-    "icon": "/etc/nixos/nix/themes/teto-crimson-static/assets/workspace.png",
-    "iconOff": "/etc/nixos/nix/themes/teto-crimson-static/assets/workspace-off.png",
+    "icon": "/etc/nixos/nix/themes/kasane_teto/assets/workspace.png",
+    "iconOff": "/etc/nixos/nix/themes/kasane_teto/assets/workspace-off.png",
     "animation": {
       "duration": 400,
       "easing": "inOutQuad",
@@ -62,7 +62,7 @@
     }
   },
   "assets": {
-    "splashArt": "/etc/nixos/nix/themes/teto-crimson-static/assets/splash.jpg"
+    "splashArt": "/etc/nixos/nix/themes/kasane_teto/assets/splash.jpg"
   },
   "splashSource": "https://jp.pinterest.com/ideas/%E9%87%8D%E9%9F%B3%E3%83%86%E3%83%88-%E3%82%A4%E3%83%A9%E3%82%B9%E3%83%88/929533093162/"
 }

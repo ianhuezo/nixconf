@@ -14,12 +14,12 @@ Jobs.BaseJob {
     notificationIcon: "document-save"
 
     function execute() {
-        const slug = colorData?.slug;
+        const slug = wallpaperPath ? wallpaperPath.split("/").pop().replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-") : colorData?.slug;
         if (!slug) {
             _setFailed(colorData ? "The slug was not found, so file name was not created" : "No color data provided");
             return;
         }
-        const theme = Object.assign({}, colorData, wallpaperPath ? { wallpaper: wallpaperPath } : {});
+        const theme = Object.assign({}, colorData, { slug: slug }, wallpaperPath ? { wallpaper: wallpaperPath } : {});
         const splash = theme.splash;
         const sticker = theme.workspace?.file ?? "";
         const stickerOff = theme.workspace?.fileOff ?? "";
