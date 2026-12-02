@@ -37,7 +37,7 @@ Jobs.BaseJob {
 
         if (!splash)
             return write();
-        const cut = _createProcess([FileConfig.scripts.cutSplash.replace(/^file:\/\//, ""), splash.full, splash.cx, splash.cy, splash.zoom, splashPath].map(String), null, null, exitCode => {
+        const cut = _createProcess([FileConfig.scripts.cutArt.replace(/^file:\/\//, ""), splash.full, splash.cx, splash.cy, splash.zoom, splashPath].map(String), null, null, exitCode => {
             if (exitCode === 0) {
                 theme.assets = Object.assign({}, theme.assets, { splashArt: splashPath });
                 theme.splashSource = splash.source;

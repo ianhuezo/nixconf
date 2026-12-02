@@ -31,7 +31,7 @@ Jobs.BaseJob {
     function execute() {
         if (!queries || !queries.length)
             return finish();
-        const search = _createProcess([FileConfig.scripts.splashSearch.replace(/^file:\/\//, ""), dependencyResult?.colorData?.variant ?? "dark", [palette.base00, palette.base0D, palette.base0E, palette.base08].join(" ")].concat(queries), data => output += data, null, () => finish());
+        const search = _createProcess([FileConfig.scripts.artSearch.replace(/^file:\/\//, ""), "splash", dependencyResult?.colorData?.variant ?? "dark", [palette.base00, palette.base0D, palette.base0E, palette.base08].join(" ")].concat(queries), data => output += data, null, () => finish());
         search.running = true;
     }
 }
