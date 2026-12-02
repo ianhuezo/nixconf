@@ -8,6 +8,7 @@ Singleton {
 
     property bool updatingWallpaper: false
     property string currentWallpaperPath: ""
+    readonly property var transitions: ["left", "right", "top", "bottom", "wipe", "wave", "grow", "center", "any", "outer"]
 
     // Update wallpaper using swww
     function updateWallpaper(wallpaperPath, instant) {
@@ -24,7 +25,7 @@ Singleton {
         currentWallpaperPath = wallpaperPath;
 
         // Use swww img to set wallpaper
-        swwwUpdater.command = ["sh", "-c", 'for o in $3; do swww img -o "$o" "$1" --transition-type "$2" --transition-fps 120; done', "sh", wallpaperPath, instant ? "none" : "random", Quickshell.screens.map(s => s.name).join(" ")];
+        swwwUpdater.command = ["sh", "-c", 'for o in $3; do swww img -o "$o" "$1" --transition-type "$2" --transition-fps 120; done', "sh", wallpaperPath, instant ? "none" : root.transitions[Math.floor(Math.random() * root.transitions.length)], Quickshell.screens.map(s => s.name).join(" ")];
         swwwUpdater.running = true;
     }
 
