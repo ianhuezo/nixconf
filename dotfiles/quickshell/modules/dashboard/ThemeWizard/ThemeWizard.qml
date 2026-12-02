@@ -358,19 +358,24 @@ Item {
                     radius: 10
                     color: ThemeDraft.theme?.palette.base00 ?? Color.palette.base00
 
+                    TapHandler {
+                        onTapped: lampRepeater.itemAt(2).motion.restart()
+                    }
+
                     Row {
                         id: lampRow
                         anchors.centerIn: parent
-                        spacing: 14
+                        spacing: 24
 
                         Repeater {
+                            id: lampRepeater
                             model: 5
 
                             WorkspaceIcon {
                                 size: 20
                                 on: index === 2
                                 colors: ThemeDraft.theme?.palette ?? Color.palette
-                                workspaces: ({ icon: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.file ?? "", iconOff: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.fileOff ?? "", offColor: "base04" })
+                                workspaces: ({ icon: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.file ?? "", iconOff: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.fileOff ?? "", offColor: "base04", animation: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.animation })
                             }
                         }
                     }
@@ -470,7 +475,7 @@ Item {
 
             Text {
                 verticalAlignment: Text.AlignVCenter
-                text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.workspaceOptions.length ? "Pick the workspace icon: lit is the active workspace" + (ThemeDraft.pixelDrawing ? " (drawing pixel icons...)" : "") : ThemeDraft.pixelDrawing ? "Drawing pixel icons..." : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate a palette first"
+                text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.workspaceOptions.length ? "Pick the workspace icon: lit is the active workspace, tap the bar to replay its animation" + (ThemeDraft.pixelDrawing ? " (drawing pixel icons...)" : "") : ThemeDraft.pixelDrawing ? "Drawing pixel icons..." : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate a palette first"
                 color: Color.palette.base04
                 font.family: AppearanceConfig.font.ui
                 font.pixelSize: AppearanceConfig.font.size.sm

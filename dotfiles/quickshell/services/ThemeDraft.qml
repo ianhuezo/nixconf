@@ -16,7 +16,7 @@ Singleton {
     property var stickerPicks: []
     property var pixelPicks: []
     property int iconChosen: 0
-    readonly property var workspaceOptions: stickerPicks.concat(pixelPicks.map(p => ({ name: p.name, file: p.files[chosen]?.on ?? p.files[0].on, fileOff: p.files[chosen]?.off ?? p.files[0].off })))
+    readonly property var workspaceOptions: stickerPicks.concat(pixelPicks.map(p => ({ name: p.name, animation: p.animation, file: p.files[chosen]?.on ?? p.files[0].on, fileOff: p.files[chosen]?.off ?? p.files[0].off })))
     property int chosen: 0
     property int step: 0
     property string savedPath: ""

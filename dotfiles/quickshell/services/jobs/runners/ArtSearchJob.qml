@@ -23,7 +23,7 @@ Jobs.BaseJob {
         }
         const pick = {};
         if (picks.length && mode === "pixel")
-            Object.assign(pick, dependencyResult?.colorData?.workspace ? {} : { workspace: { file: picks[0].files[0].on, fileOff: picks[0].files[0].off } });
+            Object.assign(pick, dependencyResult?.colorData?.workspace ? {} : { workspace: { file: picks[0].files[0].on, fileOff: picks[0].files[0].off, animation: picks[0].animation } });
         else if (picks.length)
             pick[mode === "sticker" ? "workspace" : "splash"] = picks[0];
         _setCompleted(Object.assign({}, dependencyResult ?? {}, {
