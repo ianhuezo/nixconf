@@ -40,10 +40,10 @@ Item {
         source: root.file && root.file + "?" + Color.loads
         layer.enabled: true
         layer.effect: MultiEffect {
-            colorization: root.on || root.off ? 0 : 1
+            colorization: root.on ? 0 : 1
             colorizationColor: root.colors[root.workspaces.offColor ?? "base08"]
             brightness: root.on ? 0.1 : 0
-            shadowEnabled: root.on || !root.off
+            shadowEnabled: true
             shadowColor: root.on ? root.colors.base09 : colorizationColor
             shadowBlur: root.on ? 1.0 : 0.5
             shadowOpacity: root.on ? 1 : 0.5

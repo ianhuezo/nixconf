@@ -21,7 +21,7 @@ for i in $(seq 0 $((count - 1))); do
         ($rows | to_entries[] | .key as $y | .value | split("") | to_entries[] |
           ($p[$icon.colors[.value] // ""] // "") as $hex |
           "\(.key),\($y): " + if $hex == "" then "(0,0,0,0)" else "(\($hex[1:3] | byte),\($hex[3:5] | byte),\($hex[5:7] | byte),255)" end)
-      ' | magick txt:- -scale 200% "$dir/$i-$v-$state.png"
+      ' | magick txt:- -background none -gravity center -extent 30x30 "$dir/$i-$v-$state.png"
     done
   done
 done
