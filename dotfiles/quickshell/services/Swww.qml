@@ -24,7 +24,7 @@ Singleton {
         currentWallpaperPath = wallpaperPath;
 
         // Use swww img to set wallpaper
-        swwwUpdater.command = ["swww", "img", wallpaperPath].concat(instant ? ["--transition-type", "none"] : []);
+        swwwUpdater.command = ["swww", "img", wallpaperPath, "--transition-type", instant ? "none" : "random"];
         swwwUpdater.running = true;
     }
 
