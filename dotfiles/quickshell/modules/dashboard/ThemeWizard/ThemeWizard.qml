@@ -16,10 +16,32 @@ Item {
     readonly property var steps: ["Wallpaper", "Palette", "Splash", "Bar", "Apply"]
 
     component Dice: IconButton {
+        id: dice
         property bool busy
-        iconText: "🎲"
-        loading: busy
-        disabled: busy || !ThemeDraft.theme
+        property int face
+        iconText: busy ? "⚀⚁⚂⚃⚄⚅"[face] : "🎲"
+        disabled: !ThemeDraft.theme
+
+        Timer {
+            interval: 900
+            repeat: true
+            running: dice.busy
+            triggeredOnStart: true
+            onTriggered: {
+                dice.face = Math.floor(Math.random() * 6);
+                roll.restart();
+            }
+        }
+
+        NumberAnimation {
+            id: roll
+            target: dice
+            property: "rotation"
+            from: 0
+            to: 360
+            duration: 450
+            easing.type: Easing.OutBack
+        }
     }
 
     component Status: Text {

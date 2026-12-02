@@ -60,6 +60,8 @@ IconButton {
     }
 
     function reroll(page) {
+        if ({ palette: ThemeDraft.generating, splash: ThemeDraft.searching, bar: ThemeDraft.stickerSearching || ThemeDraft.pixelDrawing }[page])
+            return;
         if (page === "palette")
             return generate(false);
         const input = { wallpaperPath: wallpaperPath, variants: ThemeDraft.variants, colorData: ThemeDraft.variants[ThemeDraft.chosen], splashQueries: ThemeDraft.splashQueries, stickerTags: ThemeDraft.stickerTags, reroll: true };
