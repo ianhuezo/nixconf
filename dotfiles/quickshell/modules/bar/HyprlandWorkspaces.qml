@@ -55,7 +55,14 @@ Column {
                 width: 20
                 height: 20
                 color: "transparent"
-                transformOrigin: Color.theme.workspaces?.pivot === "center" ? Item.Center : Item.Top
+                transformOrigin: ({ center: Item.Center, bottom: Item.Bottom })[swingAnimation.spec.origin] ?? Item.Top
+                rotation: swingAnimation.angle
+                scale: swingAnimation.zoom
+                opacity: swingAnimation.fade
+                transform: [
+                    Scale { origin.x: 10; xScale: swingAnimation.squash },
+                    Translate { x: swingAnimation.dx; y: swingAnimation.dy }
+                ]
 
                 Component.onCompleted: {
                     workspaceRow.registerSwingAnimation(index, swingAnimation);
@@ -67,49 +74,9 @@ Column {
                     on: (index + 1) === activeWsId
                 }
 
-                SequentialAnimation {
+                KeyframeMotion {
                     id: swingAnimation
-                    loops: 1
-
-                    // Swing to the left
-                    NumberAnimation {
-                        target: lampRect
-                        property: "rotation"
-                        from: 0
-                        to: -15
-                        duration: 200
-                        easing.type: Easing.OutQuad
-                    }
-
-                    // Swing back to center
-                    NumberAnimation {
-                        target: lampRect
-                        property: "rotation"
-                        from: -15
-                        to: 0
-                        duration: 250
-                        easing.type: Easing.InOutQuad
-                    }
-
-                    // Swing to the right
-                    NumberAnimation {
-                        target: lampRect
-                        property: "rotation"
-                        from: 0
-                        to: 15
-                        duration: 200
-                        easing.type: Easing.OutQuad
-                    }
-
-                    // Swing back to center and settle
-                    NumberAnimation {
-                        target: lampRect
-                        property: "rotation"
-                        from: 15
-                        to: 0
-                        duration: 250
-                        easing.type: Easing.InOutQuad
-                    }
+                    spec: Color.theme.workspaces?.animation ?? swing
                 }
                 MouseArea {
                     anchors.fill: parent
