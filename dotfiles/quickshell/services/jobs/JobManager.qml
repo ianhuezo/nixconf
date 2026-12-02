@@ -90,6 +90,8 @@ Singleton {
 
         job.failed.connect(error => {
             _onJobFailed(job, error);
+            if (onComplete)
+                onComplete({ success: false, error: error });
         });
 
         // Enqueue in JobQueue

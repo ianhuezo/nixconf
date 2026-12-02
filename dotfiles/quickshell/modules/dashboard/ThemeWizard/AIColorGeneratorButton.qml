@@ -7,10 +7,10 @@ IconButton {
     id: root
     iconText: "✨"
 
-    tooltip: "Click: generate 3 variants to choose from" + "\n" + "Hold: generate, save and apply the first one"
+    tooltip: "Click: generate the theme (3 palettes, splash art, workspace icons)" + "\n" + "Hold: generate, save and apply the first one"
     property string wallpaperPath: ""
     loading: ThemeDraft.generating
-    disabled: ThemeDraft.generating
+    disabled: ThemeDraft.generating || !wallpaperPath
 
     pressHoldEnabled: true
     pressHoldDuration: 800
@@ -24,42 +24,52 @@ IconButton {
     stateEffectType: "glow"
     stateActiveColor: Color.palette.base09
 
-    function generate() {
-        if (wallpaperPath.length == 0) {
-            console.error("A path must be provided to generate a wallpaper color configuration");
-            return;
-        }
+    function generate(full) {
         const jobId = Jobs.JobManager.enqueueJob("GenerateAIColor", [wallpaperPath], "ai-color-gen", result => {
             ThemeDraft.generating = false;
-            ThemeDraft.searching = !!(result && result.success);
-            ThemeDraft.stickerSearching = ThemeDraft.searching;
-            ThemeDraft.pixelDrawing = ThemeDraft.searching;
-            if (result && result.success) {
-                ThemeDraft.variants = result.variants;
-                ThemeDraft.chosen = 0;
-                ThemeDraft.splashQueries = result.splashQueries;
-                ThemeDraft.stickerTags = result.stickerTags;
-                ThemeDraft.iconChosen = 0;
-            }
+            if (!result?.success)
+                return;
+            ThemeDraft.variants = result.variants;
+            ThemeDraft.chosen = 0;
+            ThemeDraft.splashQueries = result.splashQueries;
+            ThemeDraft.stickerTags = result.stickerTags;
         });
-        if (jobId !== -1) {
-            ThemeDraft.generating = true;
-            const splash = Jobs.JobManager.enqueueJob("ArtSearch", ["splash"], "splash-search", result => {
-                ThemeDraft.searching = false;
-                ThemeDraft.splashPicks = result.picks;
-                ThemeDraft.splashChosen = 0;
-            }, jobId);
-            const sticker = Jobs.JobManager.enqueueJob("ArtSearch", ["sticker"], "sticker-search", result => {
-                ThemeDraft.stickerSearching = false;
-                ThemeDraft.stickerPicks = result.picks;
-            }, splash);
-            lastJobId = Jobs.JobManager.enqueueJob("ArtSearch", ["pixel"], "pixel-icons", result => {
-                ThemeDraft.pixelDrawing = false;
-                ThemeDraft.pixelPicks = result.picks;
-            }, sticker);
+        if (jobId === -1)
+            return;
+        ThemeDraft.generating = true;
+        if (full) {
+            ThemeDraft.step = 1;
+            ThemeDraft.iconChosen = 0;
+            lastJobId = search("pixel", search("sticker", search("splash", jobId)));
+        } else if (ThemeDraft.pixelPicks[0]?.on) {
+            search("pixel", jobId, { icons: ThemeDraft.pixelPicks });
         }
     }
 
-    onClicked: generate()
-    onPressHeld: generate()
+    function search(mode, after, input) {
+        const busy = { splash: "searching", sticker: "stickerSearching", pixel: "pixelDrawing" }[mode];
+        ThemeDraft[busy] = true;
+        return Jobs.JobManager.enqueueJob("ArtSearch", [mode, input], mode + "-search", result => {
+            ThemeDraft[busy] = false;
+            if (!result?.picks?.length)
+                return;
+            ThemeDraft[mode + "Picks"] = result.picks;
+            if (mode === "splash")
+                ThemeDraft.splashChosen = 0;
+        }, after);
+    }
+
+    function reroll(page) {
+        if (page === "palette")
+            return generate(false);
+        const input = { wallpaperPath: wallpaperPath, variants: ThemeDraft.variants, colorData: ThemeDraft.variants[ThemeDraft.chosen], splashQueries: ThemeDraft.splashQueries, stickerTags: ThemeDraft.stickerTags, reroll: true };
+        if (page === "splash")
+            return search("splash", "", input);
+        ThemeDraft.iconChosen = 0;
+        search("sticker", "", input);
+        search("pixel", "", input);
+    }
+
+    onClicked: generate(true)
+    onPressHeld: generate(true)
 }

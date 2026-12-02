@@ -15,6 +15,20 @@ Item {
     readonly property var paletteData: ThemeDraft.theme ? Color.convertPaletteToArray(ThemeDraft.theme.palette) : Color.paletteData
     readonly property var steps: ["Wallpaper", "Palette", "Splash", "Bar", "Apply"]
 
+    component Dice: IconButton {
+        property bool busy
+        iconText: "🎲"
+        loading: busy
+        disabled: busy || !ThemeDraft.theme
+    }
+
+    component Status: Text {
+        anchors.verticalCenter: parent.verticalCenter
+        color: Color.palette.base04
+        font.family: AppearanceConfig.font.ui
+        font.pixelSize: AppearanceConfig.font.size.sm
+    }
+
     Column {
         id: content
         width: parent.width * 0.8
@@ -430,18 +444,6 @@ Item {
                     onPathAdded: path => ThemeDraft.pick(path)
                 }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: ThemeDraft.imagePath ? ThemeDraft.imagePath.split("/").pop() : "Choose an image from your files"
-                    color: Color.palette.base04
-                    font.family: AppearanceConfig.font.ui
-                    font.pixelSize: AppearanceConfig.font.size.sm
-                }
-            }
-
-            Row {
-                spacing: 16
-
                 AIColorGeneratorButton {
                     id: generateColors
                     wallpaperPath: ThemeDraft.imagePath
@@ -456,29 +458,54 @@ Item {
                     toolTipContainer: root
                 }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: ThemeDraft.theme ? `${ThemeDraft.theme.name} (${ThemeDraft.theme.variant})` : ThemeDraft.generating ? "Claude is reading the wallpaper..." : ThemeDraft.imagePath ? "Generate a palette from this wallpaper" : "Pick a wallpaper first"
-                    color: Color.palette.base04
-                    font.family: AppearanceConfig.font.ui
-                    font.pixelSize: AppearanceConfig.font.size.sm
+                Status {
+                    text: ThemeDraft.imagePath ? ThemeDraft.imagePath.split("/").pop() : "Choose an image from your files"
                 }
             }
 
-            Text {
-                verticalAlignment: Text.AlignVCenter
-                text: ThemeDraft.searching ? "Finding splash art..." : ThemeDraft.splashPicks.length ? "Pick the art for the splash panel" : ThemeDraft.theme ? "No splash art found; the current one stays" : "Generate a palette first"
-                color: Color.palette.base04
-                font.family: AppearanceConfig.font.ui
-                font.pixelSize: AppearanceConfig.font.size.sm
+            Row {
+                spacing: 16
+
+                Dice {
+                    busy: ThemeDraft.generating
+                    tooltip: "Reroll the palettes"
+                    toolTipContainer: root
+                    onClicked: generateColors.reroll("palette")
+                }
+
+                Status {
+                    text: ThemeDraft.theme ? `${ThemeDraft.theme.name} (${ThemeDraft.theme.variant})` : ThemeDraft.generating ? "Claude is reading the wallpaper..." : "Generate the theme on the Wallpaper step"
+                }
             }
 
-            Text {
-                verticalAlignment: Text.AlignVCenter
-                text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.workspaceOptions.length ? "Pick the workspace icon: lit is the active workspace, tap the bar to replay its animation" + (ThemeDraft.pixelDrawing ? " (drawing pixel icons...)" : "") : ThemeDraft.pixelDrawing ? "Drawing pixel icons..." : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate a palette first"
-                color: Color.palette.base04
-                font.family: AppearanceConfig.font.ui
-                font.pixelSize: AppearanceConfig.font.size.sm
+            Row {
+                spacing: 16
+
+                Dice {
+                    busy: ThemeDraft.searching
+                    tooltip: "Reroll the splash art"
+                    toolTipContainer: root
+                    onClicked: generateColors.reroll("splash")
+                }
+
+                Status {
+                    text: ThemeDraft.searching ? "Finding splash art..." : ThemeDraft.splashPicks.length ? "Pick the art for the splash panel" : ThemeDraft.theme ? "No splash art found; the current one stays" : "Generate the theme first"
+                }
+            }
+
+            Row {
+                spacing: 16
+
+                Dice {
+                    busy: ThemeDraft.stickerSearching || ThemeDraft.pixelDrawing
+                    tooltip: "Reroll the workspace icons"
+                    toolTipContainer: root
+                    onClicked: generateColors.reroll("bar")
+                }
+
+                Status {
+                    text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.workspaceOptions.length ? "Pick an icon (lit = active); tap the bar to replay" + (ThemeDraft.pixelDrawing ? ", drawing more..." : "") : ThemeDraft.pixelDrawing ? "Drawing pixel icons..." : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate the theme first"
+                }
             }
 
             Row {

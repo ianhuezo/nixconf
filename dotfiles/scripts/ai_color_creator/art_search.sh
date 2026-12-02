@@ -3,24 +3,26 @@ mode=$1
 variant=$2
 colors=$3
 wall=$(readlink -f "${4#file://}")
-shift 4
-dir=/tmp/theme-wizard/$mode
+order=$5
+shift 5
+root=/tmp/theme-wizard/$mode
+dir=$root/$(date +%s)
 ua="Mozilla/5.0 (X11; Linux x86_64)"
 key=$(jq -r '.apiKey // empty' ~/.config/wallhaven/api.json 2>/dev/null)
-rm -rf "$dir" && mkdir -p "$dir"
+mkdir -p "$dir"
 [ -f "$wall" ] && magick "$wall[0]" -resize 256x256 "$dir/wall.png"
 i=0
 for q in "$@"; do
   i=$((i + 1))
   enc=$(printf %s "$q" | jq -sRr @uri)
   if [ "$mode" = sticker ]; then
-    curl -s --max-time 8 -A "$ua" "https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=8&tags=$enc+transparent_background+rating:general" \
-      | jq -r '.[]? | [.preview_url, .file_url, "https://safebooru.org/index.php?page=post&s=view&id=\(.id)"] | @tsv' > "$dir/$i-s.tsv" 2>/dev/null &
+    curl -s --max-time 8 -A "$ua" "https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=24&tags=$enc+transparent_background+rating:general$([ "$order" = random ] && echo +sort:random)" \
+      | jq -r '[.[]? | select(.file_url | test("\\.(png|gif)$"))][:8][] | [.preview_url, .file_url, "https://safebooru.org/index.php?page=post&s=view&id=\(.id)"] | @tsv' > "$dir/$i-s.tsv" 2>/dev/null &
     continue
   fi
-  curl -s --max-time 8 "https://wallhaven.cc/api/v1/search?q=$enc&purity=100&ratios=portrait&sorting=relevance${key:+&apikey=$key}" \
+  curl -s --max-time 8 "https://wallhaven.cc/api/v1/search?q=$enc&purity=100&ratios=portrait&sorting=$order${key:+&apikey=$key}" \
     | jq -r '.data[:6][]? | [.thumbs.original, .path, .url] | @tsv' > "$dir/$i-w.tsv" &
-  {
+  [ "$order" = random ] || {
     vqd=$(curl -s --max-time 5 -A "$ua" "https://duckduckgo.com/?q=$enc&iax=images&ia=images" | grep -oE "vqd=[\"']?[0-9-]+" | head -1 | grep -oE '[0-9-]+$')
     [ -n "$vqd" ] && curl -s --max-time 5 -A "$ua" -H "Referer: https://duckduckgo.com/" "https://duckduckgo.com/i.js?l=us-en&o=json&p=1&f=,,,,layout:Tall,&q=$enc&vqd=$vqd" \
       | jq -r '.results[:4][]? | [.thumbnail, .image, .url] | @tsv'
@@ -54,6 +56,7 @@ picks=$(cd "$dir" && MAX_THINKING_TOKENS=0 TERM=dumb timeout 120 claude -p --mod
   --system-prompt "You pick artwork from numbered contact sheets and answer with JSON only." \
   "Read $dir/sheet.jpg. Each image has its number under it; they were found for: $*. $ask Return ONLY a JSON array, best first: [{\"id\": 1, \"cx\": 0.5, \"cy\": 0.4, \"zoom\": 1.2}]" </dev/null \
   | jq -r .result | tr -d '\n' | grep -o '\[.*\]' | jq -c --slurpfile c "$dir/candidates.jsonl" 'map(. as $p | ($c[] | select(.id == $p.id)) + $p)')
+find "$root" -mindepth 1 -maxdepth 1 ! -path "$dir" -exec rm -rf {} +
 [ "$mode" = sticker ] || { echo "$picks"; exit; }
 echo "$picks" | jq -c '.[]' | {
   while read -r p; do

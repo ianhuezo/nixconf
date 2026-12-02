@@ -38,7 +38,6 @@ Singleton {
         iconChosen = 0;
         chosen = 0;
         savedPath = "";
-        step = 1;
     }
 
     function save() {
