@@ -13,6 +13,9 @@ Scope {
     property bool active: false
     property real reveal: active ? 1 : 0
     property var themes: []
+    property string listing: ""
+    property string screenName: ""
+    Component.onCompleted: lister.running = true
 
     Behavior on reveal {
         NumberAnimation {
@@ -35,27 +38,35 @@ Scope {
         }
     }
 
-    onActiveChanged: if (active)
-        lister.running = true
+    onActiveChanged: if (active) {
+        screenName = Hyprland.focusedMonitor?.name ?? "";
+        lister.running = true;
+    }
 
     Process {
         id: lister
-        command: ["sh", "-c", "for f in /etc/nixos/nix/themes/*/theme.json; do jq -c --arg slug \"$(basename \"$(dirname \"$f\")\")\" '{slug: $slug, name: (.name // $slug), wallpaper: (.wallpaper // \"\"), palette: (.palette | [.base00, .base08, .base09, .base0A, .base0B, .base0C, .base0D, .base0E])}' \"$f\"; done"]
+        command: ["sh", "-c", "d=$HOME/.cache/quickshell/theme-thumbs; mkdir -p \"$d\"; for f in /etc/nixos/nix/themes/*/theme.json; do w=$(jq -r '.wallpaper // \"\"' \"$f\"); t=; if [ -n \"$w\" ]; then t=\"$d/$(printf %s \"$w\" | md5sum | cut -c1-16).jpg\"; [ \"$t\" -nt \"$w\" ] || magick \"$w[0]\" -resize 640x360^ -gravity center -extent 640x360 -quality 92 \"$t\"; fi; jq -c --arg slug \"$(basename \"$(dirname \"$f\")\")\" --arg thumb \"$t\" '{slug: $slug, name: (.name // $slug), thumb: $thumb, palette: (.palette | [.base00, .base08, .base09, .base0A, .base0B, .base0C, .base0D, .base0E])}' \"$f\"; done"]
         stdout: StdioCollector {
-            onStreamFinished: picker.themes = text.trim().split("\n").filter(line => line).map(line => JSON.parse(line))
+            onStreamFinished: if (text !== picker.listing) {
+                picker.listing = text;
+                picker.themes = text.trim().split("\n").filter(line => line).map(line => JSON.parse(line));
+            }
         }
     }
 
     Variants {
-        model: picker.active || picker.reveal > 0 ? Quickshell.screens.filter(s => s.name === Hyprland.focusedMonitor?.name) : []
+        model: Quickshell.screens
 
         PanelWindow {
             required property var modelData
             screen: modelData
+            visible: (picker.active || picker.reveal > 0) && modelData.name === picker.screenName
+            onVisibleChanged: if (visible)
+                carousel.recenter()
             color: Qt.rgba(0, 0, 0, 0.55 * picker.reveal)
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: picker.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: visible && picker.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             WlrLayershell.namespace: "quickshell-themes"
 
             anchors {
@@ -99,10 +110,11 @@ Scope {
                     preferredHighlightEnd: 0.5
                     highlightRangeMode: PathView.StrictlyEnforceRange
                     snapMode: PathView.SnapToItem
-                    onCountChanged: Qt.callLater(() => {
+                    onCountChanged: Qt.callLater(recenter)
+                    function recenter() {
                         currentIndex = Math.max(0, picker.themes.findIndex(theme => theme.name === Color.theme.name));
                         positionViewAtIndex(currentIndex, PathView.SnapPosition);
-                    })
+                    }
                     Keys.onLeftPressed: decrementCurrentIndex()
                     Keys.onRightPressed: incrementCurrentIndex()
                     Keys.onReturnPressed: picker.apply(picker.themes[currentIndex])
@@ -140,7 +152,7 @@ Scope {
                             border.color: Color.palette.base09
 
                             Row {
-                                visible: !modelData.wallpaper
+                                visible: !modelData.thumb
 
                                 Repeater {
                                     model: modelData.palette
@@ -156,8 +168,9 @@ Scope {
 
                             Image {
                                 anchors.fill: parent
-                                source: modelData.wallpaper
-                                sourceSize: Qt.size(320, 180)
+                                source: modelData.thumb
+                                sourceSize: Qt.size(640, 360)
+                                mipmap: true
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                             }
