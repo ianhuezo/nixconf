@@ -85,6 +85,7 @@ Jobs.BaseJob {
                             colorData: outcome.data.variants?.[0] ?? outcome.data,
                             variants: outcome.data.variants ?? [outcome.data],
                             splashQueries: outcome.data.splashQueries ?? [],
+                            stickerTags: outcome.data.stickerTags ?? [],
                             wallpaperPath: wallpaperPath
                         });
                         break;

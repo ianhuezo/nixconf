@@ -32,19 +32,26 @@ IconButton {
         const jobId = Jobs.JobManager.enqueueJob("GenerateAIColor", [wallpaperPath], "ai-color-gen", result => {
             ThemeDraft.generating = false;
             ThemeDraft.searching = !!(result && result.success);
+            ThemeDraft.stickerSearching = ThemeDraft.searching;
             if (result && result.success) {
                 ThemeDraft.variants = result.variants;
                 ThemeDraft.chosen = 0;
                 ThemeDraft.splashQueries = result.splashQueries;
+                ThemeDraft.stickerTags = result.stickerTags;
             }
         });
         if (jobId !== -1) {
             ThemeDraft.generating = true;
-            lastJobId = Jobs.JobManager.enqueueJob("SplashSearch", [], "splash-search", result => {
+            const splash = Jobs.JobManager.enqueueJob("ArtSearch", ["splash"], "splash-search", result => {
                 ThemeDraft.searching = false;
                 ThemeDraft.splashPicks = result.picks;
                 ThemeDraft.splashChosen = 0;
             }, jobId);
+            lastJobId = Jobs.JobManager.enqueueJob("ArtSearch", ["sticker"], "sticker-search", result => {
+                ThemeDraft.stickerSearching = false;
+                ThemeDraft.stickerPicks = result.picks;
+                ThemeDraft.stickerChosen = 0;
+            }, splash);
         }
     }
 

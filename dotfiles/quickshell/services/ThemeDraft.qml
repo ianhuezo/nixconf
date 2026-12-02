@@ -6,25 +6,31 @@ import QtQuick
 Singleton {
     id: root
     readonly property string dir: "/tmp/theme-wizard"
-    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath", "splashQueries", "splashPicks", "splashChosen"]
+    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath", "splashQueries", "splashPicks", "splashChosen", "stickerTags", "stickerPicks", "stickerChosen"]
     property string imagePath: ""
     property var variants: []
     property var splashQueries: []
     property var splashPicks: []
     property int splashChosen: 0
+    property var stickerTags: []
+    property var stickerPicks: []
+    property int stickerChosen: 0
     property int chosen: 0
     property int step: 0
     property string savedPath: ""
     property bool generating: false
     property bool searching: false
+    property bool stickerSearching: false
     property bool restored: false
-    readonly property var theme: variants.length ? Object.assign({}, variants[chosen], splashPicks.length ? { splash: splashPicks[splashChosen] } : {}) : null
+    readonly property var theme: variants.length ? Object.assign({}, variants[chosen], splashPicks.length ? { splash: splashPicks[splashChosen] } : {}, stickerPicks.length ? { workspace: stickerPicks[stickerChosen] } : {}) : null
 
     function pick(path) {
         imagePath = path;
         variants = [];
         splashQueries = [];
         splashPicks = [];
+        stickerTags = [];
+        stickerPicks = [];
         chosen = 0;
         savedPath = "";
         step = 1;
@@ -44,6 +50,9 @@ Singleton {
     onSplashQueriesChanged: Qt.callLater(save)
     onSplashPicksChanged: Qt.callLater(save)
     onSplashChosenChanged: Qt.callLater(save)
+    onStickerTagsChanged: Qt.callLater(save)
+    onStickerPicksChanged: Qt.callLater(save)
+    onStickerChosenChanged: Qt.callLater(save)
     onChosenChanged: Qt.callLater(save)
     onStepChanged: Qt.callLater(save)
     onSavedPathChanged: Qt.callLater(save)

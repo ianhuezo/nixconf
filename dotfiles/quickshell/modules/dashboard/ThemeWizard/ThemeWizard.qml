@@ -13,7 +13,7 @@ Item {
     anchors.fill: parent
     signal folderOpen(bool isOpen)
     readonly property var paletteData: ThemeDraft.theme ? Color.convertPaletteToArray(ThemeDraft.theme.palette) : Color.paletteData
-    readonly property var steps: ["Wallpaper", "Palette", "Splash", "Apply"]
+    readonly property var steps: ["Wallpaper", "Palette", "Splash", "Bar", "Apply"]
 
     Column {
         id: content
@@ -345,6 +345,68 @@ Item {
                     }
                 }
             }
+
+            Column {
+                visible: ThemeDraft.step === 3 && ThemeDraft.stickerPicks.length > 0
+                anchors.centerIn: parent
+                spacing: 18
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: lampRow.width + 32
+                    height: 42
+                    radius: 10
+                    color: ThemeDraft.theme?.palette.base00 ?? Color.palette.base00
+
+                    Row {
+                        id: lampRow
+                        anchors.centerIn: parent
+                        spacing: 14
+
+                        Repeater {
+                            model: 5
+
+                            WorkspaceIcon {
+                                size: 20
+                                on: index === 2
+                                colors: ThemeDraft.theme?.palette ?? Color.palette
+                                workspaces: ({ icon: ThemeDraft.stickerPicks[ThemeDraft.stickerChosen]?.file ?? "", offColor: "base04" })
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 14
+
+                    Repeater {
+                        model: ThemeDraft.stickerPicks
+
+                        Rectangle {
+                            width: 64
+                            height: 64
+                            radius: 8
+                            color: ThemeDraft.theme?.palette.base01 ?? Color.palette.base01
+                            border.width: index === ThemeDraft.stickerChosen ? 2 : 0
+                            border.color: Color.palette.base0D
+
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 6
+                                source: modelData.file
+                                fillMode: Image.PreserveAspectFit
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ThemeDraft.stickerChosen = index
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         StackLayout {
@@ -400,6 +462,14 @@ Item {
             Text {
                 verticalAlignment: Text.AlignVCenter
                 text: ThemeDraft.searching ? "Finding splash art..." : ThemeDraft.splashPicks.length ? "Pick the art for the splash panel" : ThemeDraft.theme ? "No splash art found; the current one stays" : "Generate a palette first"
+                color: Color.palette.base04
+                font.family: AppearanceConfig.font.ui
+                font.pixelSize: AppearanceConfig.font.size.sm
+            }
+
+            Text {
+                verticalAlignment: Text.AlignVCenter
+                text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.stickerPicks.length ? "Pick the workspace icon: lit is the active workspace" : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate a palette first"
                 color: Color.palette.base04
                 font.family: AppearanceConfig.font.ui
                 font.pixelSize: AppearanceConfig.font.size.sm

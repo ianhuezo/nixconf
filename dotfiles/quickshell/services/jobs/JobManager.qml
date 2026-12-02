@@ -15,7 +15,7 @@ Singleton {
             "SaveAIColorFile": "SaveAIColorFileJob.qml",
             "ApplyAIColor": "ApplyAIColorJob.qml",
             "GenerateAIColor": "GenerateAIColorJob.qml",
-            "SplashSearch": "SplashSearchJob.qml"
+            "ArtSearch": "ArtSearchJob.qml"
         })
 
     // Job ID counter
