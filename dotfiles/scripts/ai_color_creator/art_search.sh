@@ -56,7 +56,7 @@ picks=$(cd "$dir" && MAX_THINKING_TOKENS=0 TERM=dumb timeout 120 claude -p --mod
   --system-prompt "You pick artwork from numbered contact sheets and answer with JSON only." \
   "Read $dir/sheet.jpg. Each image has its number under it; they were found for: $*. $ask Return ONLY a JSON array, best first: [{\"id\": 1, \"cx\": 0.5, \"cy\": 0.4, \"zoom\": 1.2}]" </dev/null \
   | jq -r .result | awk '/^```/{f++; next} f==1 || !f' | tr -d '\n' | grep -o '\[.*\]' | jq -c --slurpfile c "$dir/candidates.jsonl" 'map(. as $p | ($c[] | select(.id == $p.id)) + $p)')
-find "$root" -mindepth 1 -maxdepth 1 ! -path "$dir" -exec rm -rf {} +
+[ "${picks:-[]}" = "[]" ] || find "$root" -mindepth 1 -maxdepth 1 ! -path "$dir" -exec rm -rf {} +
 [ "$mode" = sticker ] || { echo "$picks"; exit; }
 echo "$picks" | jq -c '.[]' | {
   while read -r p; do
