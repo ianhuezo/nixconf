@@ -7,6 +7,7 @@ NumberAnimation {
     property real speed: 1
     property real amplitude: 1
     readonly property var swing: ({ duration: 900, rotation: [[0, 0], [0.2222, -15, "outQuad"], [0.5, 0, "inOutQuad"], [0.7222, 15, "outQuad"], [1, 0, "inOutQuad"]] })
+    readonly property var hop: ({ duration: 450, origin: "bottom", y: [[0, 0], [0.45, -3, "outQuad"], [0.9, 0, "inQuad"], [1, 0]] })
     readonly property var curves: ({
         linear: x => x,
         inQuad: x => x * x,
@@ -15,13 +16,14 @@ NumberAnimation {
         inOutSine: x => (1 - Math.cos(Math.PI * x)) / 2,
         outBack: x => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2)
     })
-    readonly property real angle: sample(spec.rotation, 0, t)
-    readonly property real dx: sample(spec.x, 0, t)
-    readonly property real dy: sample(spec.y, 0, t)
-    readonly property real zoom: sample(spec.scale, 1, t)
-    readonly property real squash: sample(spec.scaleX, 1, t)
-    readonly property real stretch: sample(spec.scaleY, 1, t)
-    readonly property real fade: sample(spec.opacity, 1, t)
+    readonly property var tracks: spec.tracks ?? spec
+    readonly property real angle: sample(tracks.rotation, 0, t)
+    readonly property real dx: sample(tracks.x, 0, t)
+    readonly property real dy: sample(tracks.y, 0, t)
+    readonly property real zoom: sample(tracks.scale, 1, t)
+    readonly property real squash: sample(tracks.scaleX, 1, t)
+    readonly property real stretch: sample(tracks.scaleY, 1, t)
+    readonly property real fade: sample(tracks.opacity, 1, t)
     target: root
     property: "t"
     from: 0

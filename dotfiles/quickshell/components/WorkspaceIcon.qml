@@ -10,6 +10,7 @@ Item {
     property var workspaces: Color.theme.workspaces ?? {}
     property var colors: Color.palette
     property alias motion: motion
+    readonly property bool custom: !!workspaces.icon
     readonly property string off: workspaces.iconOff ?? ""
     readonly property string file: on || !off ? (workspaces.icon ?? FileConfig.icons.workspace) : off
     readonly property point pivot: ({ center: Qt.point(size / 2, size / 2), bottom: Qt.point(size / 2, size), left: Qt.point(0, size / 2), right: Qt.point(size, size / 2) })[motion.spec.origin] ?? Qt.point(size / 2, 0)
@@ -27,14 +28,17 @@ Item {
 
     KeyframeMotion {
         id: motion
-        spec: root.workspaces.animation ?? swing
+        spec: root.workspaces.animation ?? (root.custom ? hop : swing)
         speed: ShellConf.get("workspaces", "animation_speed", 1)
         amplitude: ShellConf.get("workspaces", "animation_scale", 1)
     }
 
     Image {
+        readonly property real fit: root.custom ? Math.min(1, root.size * 0.8 / Math.max(implicitWidth, implicitHeight, 1)) : 1
         anchors.centerIn: parent
-        sourceSize: Qt.size(root.size * 1.5, root.size * 1.5)
+        width: implicitWidth * fit
+        height: implicitHeight * fit
+        sourceSize: root.custom ? undefined : Qt.size(root.size * 1.5, root.size * 1.5)
         fillMode: Image.PreserveAspectFit
         mipmap: true
         source: root.file && root.file + (root.workspaces.icon ? "?" + Color.loads : "")

@@ -2,6 +2,7 @@
 mode=$1
 variant=$2
 colors=$3
+spec=$(cat "$(dirname "$(readlink -f "$0")")/animation.txt")
 wall=$(readlink -f "${4#file://}")
 order=$5
 shift 5
@@ -45,7 +46,7 @@ for f in "$dir"/[0-9]*.json; do
 done > "$dir/all.jsonl"
 if [ "$mode" = sticker ]; then
   cp "$dir/all.jsonl" "$dir/candidates.jsonl"
-  ask="Pick up to 4 that would read well as a tiny (20 px) workspace icon on a $variant bar: one character, chibi or just the head, clean simple shape. For each give the point to centre a square crop on (their face) as fractions of that image (cx, cy) and a zoom from 1 (full height) to 3."
+  ask="Pick up to 4 that would read well as a tiny (20 px) workspace icon on a $variant bar: one character, chibi or just the head, clean simple shape. For each give the point to centre a square crop on (their face) as fractions of that image (cx, cy), a zoom from 1 (full height) to 3, and $spec"
 else
   jq -c --arg v "$variant" 'select(if $v == "light" then .brightness > 0.45 else .brightness < 0.55 end)' "$dir/all.jsonl" > "$dir/candidates.jsonl"
   [ "$(wc -l < "$dir/candidates.jsonl")" -ge 4 ] || cp "$dir/all.jsonl" "$dir/candidates.jsonl"
