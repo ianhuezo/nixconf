@@ -19,9 +19,16 @@ Item {
     component Dice: IconButton {
         id: dice
         property bool busy
-        property int face
-        iconText: busy ? "⚀⚁⚂⚃⚄⚅"[face] : "🎲"
+        iconText: ""
         disabled: !ThemeDraft.theme
+
+        Die {
+            id: die
+            anchors.centerIn: parent
+            body: dice.disabled ? Color.palette.base04 : Color.palette.base07
+            pip: Color.palette.base00
+            accent: Color.palette.base08
+        }
 
         Timer {
             interval: 900
@@ -29,14 +36,14 @@ Item {
             running: dice.busy
             triggeredOnStart: true
             onTriggered: {
-                dice.face = Math.floor(Math.random() * 6);
+                die.value = 1 + Math.floor(Math.random() * 6);
                 roll.restart();
             }
         }
 
         NumberAnimation {
             id: roll
-            target: dice
+            target: die
             property: "rotation"
             from: 0
             to: 360
