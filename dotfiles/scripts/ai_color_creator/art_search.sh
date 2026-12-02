@@ -2,11 +2,13 @@
 mode=$1
 variant=$2
 colors=$3
-shift 3
+wall=$(readlink -f "${4#file://}")
+shift 4
 dir=/tmp/theme-wizard/$mode
 ua="Mozilla/5.0 (X11; Linux x86_64)"
 key=$(jq -r '.apiKey // empty' ~/.config/wallhaven/api.json 2>/dev/null)
 rm -rf "$dir" && mkdir -p "$dir"
+[ -f "$wall" ] && magick "$wall[0]" -resize 256x256 "$dir/wall.png"
 i=0
 for q in "$@"; do
   i=$((i + 1))
@@ -36,6 +38,7 @@ cat "$dir"/*.tsv | awk -F'\t' '!seen[$2]++' | head -20 | nl -nrz -w2 | {
   wait
 }
 for f in "$dir"/[0-9]*.json; do
+  [ -f "$dir/wall.png" ] && magick compare -metric phash "${f%.json}.jpg[0]" "$dir/wall.png" null: 2>&1 | awk '{exit !($1 < 5)}' && continue
   jq -c --argjson b "$(magick "${f%.json}.jpg[0]" -colorspace Gray -format '%[fx:mean]' info:)" '. + {brightness: $b}' "$f"
 done > "$dir/all.jsonl"
 if [ "$mode" = sticker ]; then

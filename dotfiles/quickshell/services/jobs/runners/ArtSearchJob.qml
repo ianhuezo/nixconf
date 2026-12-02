@@ -36,7 +36,7 @@ Jobs.BaseJob {
     function execute() {
         if (!queries.length)
             return finish();
-        const command = mode === "pixel" ? [FileConfig.scripts.pixelIcons.replace(/^file:\/\//, ""), dependencyResult?.wallpaperPath ?? "", JSON.stringify(queries)] : [FileConfig.scripts.artSearch.replace(/^file:\/\//, ""), mode, dependencyResult?.colorData?.variant ?? "dark", [palette.base00, palette.base0D, palette.base0E, palette.base08].join(" ")].concat(queries);
+        const command = mode === "pixel" ? [FileConfig.scripts.pixelIcons.replace(/^file:\/\//, ""), dependencyResult?.wallpaperPath ?? "", JSON.stringify(queries)] : [FileConfig.scripts.artSearch.replace(/^file:\/\//, ""), mode, dependencyResult?.colorData?.variant ?? "dark", [palette.base00, palette.base0D, palette.base0E, palette.base08].join(" "), dependencyResult?.wallpaperPath ?? ""].concat(queries);
         const search = _createProcess(command, data => output += data, null, () => finish());
         search.running = true;
     }
