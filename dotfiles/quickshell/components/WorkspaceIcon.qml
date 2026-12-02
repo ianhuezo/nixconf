@@ -37,7 +37,7 @@ Item {
         sourceSize: Qt.size(root.size * 1.5, root.size * 1.5)
         fillMode: Image.PreserveAspectFit
         mipmap: true
-        source: root.file && root.file + "?" + Color.loads
+        source: root.file && root.file + (root.workspaces.icon ? "?" + Color.loads : "")
         layer.enabled: true
         layer.effect: MultiEffect {
             colorization: root.on ? 0 : 1
