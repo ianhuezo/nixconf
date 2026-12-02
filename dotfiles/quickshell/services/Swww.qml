@@ -24,7 +24,7 @@ Singleton {
         currentWallpaperPath = wallpaperPath;
 
         // Use swww img to set wallpaper
-        swwwUpdater.command = ["swww", "img", wallpaperPath, "--transition-type", instant ? "none" : "random", "--transition-fps", "120"];
+        swwwUpdater.command = ["sh", "-c", 'for o in $3; do swww img -o "$o" "$1" --transition-type "$2" --transition-fps 120; done', "sh", wallpaperPath, instant ? "none" : "random", Quickshell.screens.map(s => s.name).join(" ")];
         swwwUpdater.running = true;
     }
 
