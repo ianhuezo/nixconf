@@ -16,13 +16,14 @@ Singleton {
     property var stickerPicks: []
     property var pixelPicks: []
     property int iconChosen: 0
-    readonly property var workspaceOptions: pixelPicks.map(p => ({ name: p.name, file: p.files[chosen]?.on ?? p.files[0].on, fileOff: p.files[chosen]?.off ?? p.files[0].off })).concat(stickerPicks)
+    readonly property var workspaceOptions: stickerPicks.concat(pixelPicks.map(p => ({ name: p.name, file: p.files[chosen]?.on ?? p.files[0].on, fileOff: p.files[chosen]?.off ?? p.files[0].off })))
     property int chosen: 0
     property int step: 0
     property string savedPath: ""
     property bool generating: false
     property bool searching: false
     property bool stickerSearching: false
+    property bool pixelDrawing: false
     property bool restored: false
     readonly property var theme: variants.length ? Object.assign({}, variants[chosen], splashPicks.length ? { splash: splashPicks[splashChosen] } : {}, workspaceOptions.length ? { workspace: workspaceOptions[iconChosen] } : {}) : null
 

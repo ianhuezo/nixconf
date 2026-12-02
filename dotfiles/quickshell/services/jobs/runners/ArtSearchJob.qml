@@ -5,13 +5,13 @@ import ".." as Jobs
 Jobs.BaseJob {
     id: job
 
-    // Expected args: [mode] ("splash" or "sticker"); chained after GenerateAIColor or another ArtSearch
+    // Expected args: [mode] ("splash", "sticker" or "pixel"); chained after GenerateAIColor or another ArtSearch
     readonly property string mode: args.length > 0 ? args[0] : "splash"
-    readonly property var queries: (mode === "sticker" ? dependencyResult?.stickerTags : dependencyResult?.splashQueries) ?? []
+    readonly property var queries: (mode === "pixel" ? dependencyResult?.variants : mode === "sticker" ? dependencyResult?.stickerTags : dependencyResult?.splashQueries) ?? []
     readonly property var palette: dependencyResult?.colorData?.palette ?? {}
     property string output: ""
 
-    jobName: mode === "sticker" ? "Find Workspace Icon" : "Find Splash Art"
+    jobName: mode === "pixel" ? "Draw Workspace Icons" : mode === "sticker" ? "Find Workspace Icon" : "Find Splash Art"
     notificationIcon: "image-x-generic"
 
     function finish() {
@@ -22,7 +22,9 @@ Jobs.BaseJob {
             console.warn("Art search returned no picks:", mode);
         }
         const pick = {};
-        if (picks.length)
+        if (picks.length && mode === "pixel")
+            Object.assign(pick, dependencyResult?.colorData?.workspace ? {} : { workspace: { file: picks[0].files[0].on, fileOff: picks[0].files[0].off } });
+        else if (picks.length)
             pick[mode === "sticker" ? "workspace" : "splash"] = picks[0];
         _setCompleted(Object.assign({}, dependencyResult ?? {}, {
             success: true,
@@ -34,7 +36,8 @@ Jobs.BaseJob {
     function execute() {
         if (!queries.length)
             return finish();
-        const search = _createProcess([FileConfig.scripts.artSearch.replace(/^file:\/\//, ""), mode, dependencyResult?.colorData?.variant ?? "dark", [palette.base00, palette.base0D, palette.base0E, palette.base08].join(" ")].concat(queries), data => output += data, null, () => finish());
+        const command = mode === "pixel" ? [FileConfig.scripts.pixelIcons.replace(/^file:\/\//, ""), dependencyResult?.wallpaperPath ?? "", JSON.stringify(queries)] : [FileConfig.scripts.artSearch.replace(/^file:\/\//, ""), mode, dependencyResult?.colorData?.variant ?? "dark", [palette.base00, palette.base0D, palette.base0E, palette.base08].join(" ")].concat(queries);
+        const search = _createProcess(command, data => output += data, null, () => finish());
         search.running = true;
     }
 }

@@ -93,13 +93,11 @@ If the wallpaper is:
 ---
 
 ## Output
-Return ONLY valid JSON: an object `{ "variants": [ ... ], "splashQueries": [ ... ], "stickerTags": [ ... ], "pixelIcons": [ ... ] }`.
+Return ONLY valid JSON: an object `{ "variants": [ ... ], "splashQueries": [ ... ], "stickerTags": [ ... ] }`.
 
 `splashQueries`: 2-3 short image search queries (1-3 words each, such as a character, series or subject name) for tall portrait art to show beside the wallpaper: same subject, series or mood, but a different picture.
 
 `stickerTags`: 2-3 Danbooru-style tags for a small sticker of the subject to use as a workspace icon (a character tag such as `fern_(sousou_no_frieren)`, or an object tag such as `lantern` when there is no character).
-
-`pixelIcons`: 2 tiny pixel-art workspace icons, each exactly 15 strings of 15 characters, of something from the wallpaper (an object, symbol or chibi face). Each is `{ "name": "...", "colors": { "a": "base09", ... }, "on": [...], "off": [...] }`: `.` is transparent and every other character maps to a palette key `base00`-`base0F`. `on` is the active workspace (bright, lit), `off` an idle one (dim, unlit) with the same silhouette. Bold, readable shapes with a 1-pixel darker outline.
 
 `variants`: three themes shaped like the one below, each with its own slug and name:
 1. faithful: the wallpaper's colours as they are

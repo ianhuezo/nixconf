@@ -33,12 +33,12 @@ IconButton {
             ThemeDraft.generating = false;
             ThemeDraft.searching = !!(result && result.success);
             ThemeDraft.stickerSearching = ThemeDraft.searching;
+            ThemeDraft.pixelDrawing = ThemeDraft.searching;
             if (result && result.success) {
                 ThemeDraft.variants = result.variants;
                 ThemeDraft.chosen = 0;
                 ThemeDraft.splashQueries = result.splashQueries;
                 ThemeDraft.stickerTags = result.stickerTags;
-                ThemeDraft.pixelPicks = result.pixelPicks;
                 ThemeDraft.iconChosen = 0;
             }
         });
@@ -49,10 +49,14 @@ IconButton {
                 ThemeDraft.splashPicks = result.picks;
                 ThemeDraft.splashChosen = 0;
             }, jobId);
-            lastJobId = Jobs.JobManager.enqueueJob("ArtSearch", ["sticker"], "sticker-search", result => {
+            const sticker = Jobs.JobManager.enqueueJob("ArtSearch", ["sticker"], "sticker-search", result => {
                 ThemeDraft.stickerSearching = false;
                 ThemeDraft.stickerPicks = result.picks;
             }, splash);
+            lastJobId = Jobs.JobManager.enqueueJob("ArtSearch", ["pixel"], "pixel-icons", result => {
+                ThemeDraft.pixelDrawing = false;
+                ThemeDraft.pixelPicks = result.picks;
+            }, sticker);
         }
     }
 

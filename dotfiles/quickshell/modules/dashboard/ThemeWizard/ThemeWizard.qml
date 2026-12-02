@@ -470,7 +470,7 @@ Item {
 
             Text {
                 verticalAlignment: Text.AlignVCenter
-                text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.workspaceOptions.length ? "Pick the workspace icon: lit is the active workspace" : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate a palette first"
+                text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.workspaceOptions.length ? "Pick the workspace icon: lit is the active workspace" + (ThemeDraft.pixelDrawing ? " (drawing pixel icons...)" : "") : ThemeDraft.pixelDrawing ? "Drawing pixel icons..." : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate a palette first"
                 color: Color.palette.base04
                 font.family: AppearanceConfig.font.ui
                 font.pixelSize: AppearanceConfig.font.size.sm
