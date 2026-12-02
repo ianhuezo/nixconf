@@ -3,7 +3,7 @@ dir=/tmp/theme-wizard/pixel
 img=$(readlink -f "${1#file://}")
 rm -rf "$dir" && mkdir -p "$dir"
 colors=$(echo "$2" | jq -c '.[0].palette | with_entries(select(.key < "base10"))')
-icons=$(cd "$(dirname "$img")" && MAX_THINKING_TOKENS=0 TERM=dumb timeout 120 claude -p --model sonnet --tools Read --strict-mcp-config --add-dir "$(dirname "$img")" --output-format json \
+icons=$(cd "$(dirname "$img")" && TERM=dumb timeout 120 claude -p --model opus --effort medium --tools Read --strict-mcp-config --add-dir "$(dirname "$img")" --output-format json \
   --system-prompt "You draw tiny pixel-art icons and answer with JSON only." \
   "Read $img. Draw 2 pixel-art workspace icons of something from this wallpaper (an object, symbol or chibi face), each exactly 15 strings of 15 characters. Each is {\"name\": \"...\", \"colors\": {\"a\": \"base09\", ...}, \"on\": [...], \"off\": [...]}: '.' is transparent and every other character maps to one of these theme palette keys: $colors. 'on' is the active workspace (bright, lit), 'off' an idle one (dim, unlit) with the same silhouette. Fill most of the canvas; bold, readable shapes with a 1-pixel darker outline and 4-6 colours including a highlight and a shadow tone. Return ONLY a JSON array of the 2 icons." </dev/null \
   | jq -r .result | tr -d '\n' | grep -o '\[.*\]')
