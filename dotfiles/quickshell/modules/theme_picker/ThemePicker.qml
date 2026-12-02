@@ -45,7 +45,7 @@ Scope {
 
     Process {
         id: lister
-        command: ["sh", "-c", "d=$HOME/.cache/quickshell/theme-thumbs; mkdir -p \"$d\"; for f in /etc/nixos/nix/themes/*/theme.json; do w=$(jq -r '.wallpaper // \"\"' \"$f\"); t=; if [ -n \"$w\" ]; then t=\"$d/$(printf %s \"$w\" | md5sum | cut -c1-16).jpg\"; [ \"$t\" -nt \"$w\" ] || magick \"$w[0]\" -resize 640x360^ -gravity center -extent 640x360 -quality 92 \"$t\"; fi; jq -c --arg slug \"$(basename \"$(dirname \"$f\")\")\" --arg thumb \"$t\" '{slug: $slug, name: (.name // $slug), thumb: $thumb, palette: (.palette | [.base00, .base08, .base09, .base0A, .base0B, .base0C, .base0D, .base0E])}' \"$f\"; done"]
+        command: ["sh", "-c", "for f in /etc/nixos/nix/themes/*/theme.json; do w=$(jq -r '.wallpaper // \"\"' \"$f\"); t=; [ -n \"$w\" ] && t=$(\"$0\" \"$w\"); jq -c --arg slug \"$(basename \"$(dirname \"$f\")\")\" --arg thumb \"$t\" '{slug: $slug, name: (.name // $slug), thumb: $thumb, palette: (.palette | [.base00, .base08, .base09, .base0A, .base0B, .base0C, .base0D, .base0E])}' \"$f\"; done", FileConfig.scripts.thumb.replace(/^file:\/\//, "")]
         stdout: StdioCollector {
             onStreamFinished: if (text !== picker.listing) {
                 picker.listing = text;

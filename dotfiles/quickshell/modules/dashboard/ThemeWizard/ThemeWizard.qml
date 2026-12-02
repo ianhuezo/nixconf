@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
 import QtQuick.Effects
+import Quickshell
 import Quickshell.Widgets
 import qs.services
 import qs.services.jobs as Jobs
@@ -271,12 +272,19 @@ Item {
             color: Color.palette.base01
 
             Image {
+                readonly property string wallpaper: ThemeDraft.imagePath || Color.theme.wallpaper || ""
+                property bool missing: false
                 anchors.fill: parent
-                asynchronous: true
+                asynchronous: missing
                 sourceSize: Qt.size(width, height)
                 fillMode: Image.PreserveAspectCrop
-                source: ThemeDraft.imagePath || Color.theme.wallpaper || ""
+                source: missing ? wallpaper : wallpaper && `${Quickshell.env("HOME")}/.cache/quickshell/theme-thumbs/${Qt.md5(wallpaper).slice(0, 16)}.jpg`
                 opacity: ThemeDraft.imagePath ? 1 : 0.35
+                onWallpaperChanged: missing = false
+                onStatusChanged: if (status === Image.Error && !missing) {
+                    missing = true;
+                    Quickshell.execDetached([FileConfig.scripts.thumb.replace(/^file:\/\//, ""), wallpaper]);
+                }
             }
 
             Text {
