@@ -1,0 +1,94 @@
+{
+  "author": "AI Assistant",
+  "name": "Kanto Meadow Vivid",
+  "palette": {
+    "base00": "#FCE4B2",
+    "base01": "#F5D8A0",
+    "base02": "#EBCA8E",
+    "base03": "#D0AE7C",
+    "base04": "#87694A",
+    "base05": "#46311F",
+    "base06": "#352517",
+    "base07": "#24180E",
+    "base08": "#E0281A",
+    "base09": "#F05A0A",
+    "base0A": "#C88A00",
+    "base0B": "#3A9A1E",
+    "base0C": "#009484",
+    "base0D": "#1F5AB8",
+    "base0E": "#7E2EA0",
+    "base0F": "#E02F68",
+    "base10": "#FDECC6",
+    "base11": "#FEF3D8",
+    "base12": "#FF4428",
+    "base13": "#F2AC00",
+    "base14": "#4EC02A",
+    "base15": "#00B8A4",
+    "base16": "#2E7AE6",
+    "base17": "#A040CC"
+  },
+  "slug": "pokemon",
+  "variant": "light",
+  "wallpaper": "/home/ianh/Pictures/pokemon.png",
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/pokemon/assets/workspace.png",
+    "iconOff": "/etc/nixos/nix/themes/pokemon/assets/workspace-off.png",
+    "animation": {
+      "duration": 600,
+      "easing": "inOutQuad",
+      "loops": 2,
+      "origin": "bottom",
+      "scaleY": [
+        [
+          0,
+          1
+        ],
+        [
+          0.15,
+          0.9
+        ],
+        [
+          0.4,
+          1.05
+        ],
+        [
+          0.75,
+          1
+        ],
+        [
+          0.85,
+          0.92
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "y": [
+        [
+          0,
+          0
+        ],
+        [
+          0.4,
+          -3,
+          "outQuad"
+        ],
+        [
+          0.75,
+          0,
+          "inQuad"
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/pokemon/assets/splash.jpg"
+  },
+  "splashSource": "https://wallhaven.cc/w/x66kpz"
+}
