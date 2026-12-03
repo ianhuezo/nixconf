@@ -117,6 +117,12 @@ Scope {
                     }
                     Keys.onLeftPressed: decrementCurrentIndex()
                     Keys.onRightPressed: incrementCurrentIndex()
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_K || event.key === Qt.Key_H)
+                            decrementCurrentIndex();
+                        else if (event.key === Qt.Key_J || event.key === Qt.Key_L)
+                            incrementCurrentIndex();
+                    }
                     Keys.onReturnPressed: picker.apply(picker.themes[currentIndex])
                     Keys.onEscapePressed: picker.active = false
 
@@ -137,7 +143,7 @@ Scope {
                         required property var modelData
                         required property int index
                         readonly property bool current: PathView.isCurrentItem
-                        readonly property real depth: PathView.depth
+                        readonly property real depth: PathView.depth ?? 0
                         spacing: 10
                         scale: 0.5 + 0.5 * depth
                         opacity: depth
