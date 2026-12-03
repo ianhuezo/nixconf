@@ -12,17 +12,23 @@ ua="Mozilla/5.0 (X11; Linux x86_64)"
 key=$(jq -r '.apiKey // empty' ~/.config/wallhaven/api.json 2>/dev/null)
 mkdir -p "$dir"
 [ -f "$wall" ] && magick "$wall[0]" -resize 256x256 "$dir/wall.png"
+take() { if [ "$order" = random ]; then shuf | head -n "$1"; else head -n "$1"; fi; }
 i=0
 for q in "$@"; do
   i=$((i + 1))
   enc=$(printf %s "$q" | jq -sRr @uri)
+  tag=$(printf %s "$q" | tr 'A-Z ' 'a-z_' | jq -sRr @uri)
   if [ "$mode" = sticker ]; then
     curl -s --max-time 8 -A "$ua" "https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=24&tags=$enc+transparent_background+rating:general$([ "$order" = random ] && echo +sort:random)" \
-      | jq -r '[.[]? | select(.file_url | test("\\.(png|gif)$"))][:8][] | [.preview_url, .file_url, "https://safebooru.org/index.php?page=post&s=view&id=\(.id)"] | @tsv' > "$dir/$i-s.tsv" 2>/dev/null &
+      | jq -r '[.[]? | select(.file_url | test("\\.(png|gif)$"))][:6][] | [.preview_url, .file_url, "https://safebooru.org/index.php?page=post&s=view&id=\(.id)", .hash] | @tsv' > "$dir/$i-s.tsv" 2>/dev/null &
+    curl -s --max-time 8 -A "$ua" "https://danbooru.donmai.us/posts.json?limit=40&tags=$tag+transparent_background" \
+      | jq -r '.[]? | select(.rating == "g" and (.file_url // "" | test("\\.(png|gif)$"))) | [.preview_file_url, .file_url, "https://danbooru.donmai.us/posts/\(.id)", .md5] | @tsv' | take 6 > "$dir/$i-b.tsv" 2>/dev/null &
     continue
   fi
   curl -s --max-time 8 "https://wallhaven.cc/api/v1/search?q=$enc&purity=100&ratios=portrait&sorting=$order${key:+&apikey=$key}" \
     | jq -r '.data[:6][]? | [.thumbs.original, .path, .url] | @tsv' > "$dir/$i-w.tsv" &
+  curl -s --max-time 8 -A "$ua" "https://yande.re/post.json?limit=40&tags=$tag+rating:s" \
+    | jq -r '.[]? | select(.height > .width) | [.preview_url, .sample_url, "https://yande.re/post/show/\(.id)", .md5] | @tsv' | take 6 > "$dir/$i-y.tsv" 2>/dev/null &
   [ "$order" = random ] || {
     vqd=$(curl -s --max-time 5 -A "$ua" "https://duckduckgo.com/?q=$enc&iax=images&ia=images" | grep -oE "vqd=[\"']?[0-9-]+" | head -1 | grep -oE '[0-9-]+$')
     [ -n "$vqd" ] && curl -s --max-time 5 -A "$ua" -H "Referer: https://duckduckgo.com/" "https://duckduckgo.com/i.js?l=us-en&o=json&p=1&f=,,,,layout:Tall,&q=$enc&vqd=$vqd" \
@@ -30,7 +36,7 @@ for q in "$@"; do
   } > "$dir/$i-d.tsv" 2>/dev/null &
 done
 wait
-cat "$dir"/*.tsv | awk -F'\t' '!seen[$2]++' | head -20 | nl -nrz -w2 | {
+awk -F'\t' '{k = $4 != "" ? $4 : $2; n = split(FILENAME, f, "/")} !seen[k]++ {print f[n] + 0 "\t" FNR "\t" $1 "\t" $2 "\t" $3}' "$dir"/*.tsv | sort -s -n -k1,1 -k2,2 | cut -f3- | head -20 | nl -nrz -w2 | {
   while IFS="$(printf '\t')" read -r id thumb full source; do
     {
       curl -sL --max-time 8 -A "$ua" "$thumb" -o "$dir/$id.jpg" && magick identify "$dir/$id.jpg[0]" >/dev/null 2>&1 \
@@ -46,7 +52,7 @@ for f in "$dir"/[0-9]*.json; do
 done > "$dir/all.jsonl"
 if [ "$mode" = sticker ]; then
   cp "$dir/all.jsonl" "$dir/candidates.jsonl"
-  ask="Pick up to 4 that would read well as a tiny (20 px) workspace icon on a $variant bar: one character, chibi or just the head, clean simple shape. For each give the point to centre a square crop on (their face) as fractions of that image (cx, cy), a zoom from 1 (full height) to 3, and $spec"
+  ask="Pick up to 4 that would read well as a tiny (20 px) workspace icon on a $variant bar: one character, chibi or just the head, clean simple shape. For each give the point to centre a square crop on (their face) as fractions of that image (cx, cy), a zoom from 1 (full height) to 3 that keeps their whole head inside the square, and $spec"
 else
   jq -c --arg v "$variant" 'select(if $v == "light" then .brightness > 0.45 else .brightness < 0.55 end)' "$dir/all.jsonl" > "$dir/candidates.jsonl"
   [ "$(wc -l < "$dir/candidates.jsonl")" -ge 4 ] || cp "$dir/all.jsonl" "$dir/candidates.jsonl"
@@ -68,5 +74,5 @@ echo "$picks" | jq -c '.[]' | {
 }
 echo "$picks" | jq -c '.[]' | while read -r p; do
   f="$dir/pick-$(echo "$p" | jq -r .id).png"
-  [ -s "$f" ] && echo "$p" | jq -c --arg f "$f" '. + {file: $f}'
+  [ -s "$f" ] && [ "$(magick "$f" -format '%[opaque]' info:)" = False ] && echo "$p" | jq -c --arg f "$f" '. + {file: $f}'
 done | jq -sc .

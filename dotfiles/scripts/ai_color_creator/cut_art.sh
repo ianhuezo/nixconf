@@ -2,7 +2,7 @@
 full=$(mktemp -p /tmp/theme-wizard)
 trap 'rm -f "$full"' EXIT
 aspect=${6:-0.2667}
-curl -sL --max-time 30 -A "Mozilla/5.0 (X11; Linux x86_64)" "$1" -o "$full" || exit 1
+curl -sfL --max-time 30 -A "Mozilla/5.0 (X11; Linux x86_64)" "$1" -o "$full" || curl -sfL --max-time 30 -A "theme-wizard/1.0" "$1" -o "$full" || exit 1
 size=$(magick identify -format "%w %h" "$full[0]") || exit 1
 crop=$(echo "$size" | awk -v cx="$2" -v cy="$3" -v z="$4" -v a="$aspect" '{
   W = $1; H = $2; h = H / z; w = h * a
