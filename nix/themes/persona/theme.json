@@ -1,25 +1,85 @@
 {
-  "slug": "persona-phantom",
-  "name": "Persona Phantom",
   "author": "AI Assistant",
+  "name": "Phantom Thief Vivid",
+  "palette": {
+    "base00": "#160f0f",
+    "base01": "#221717",
+    "base02": "#2f2121",
+    "base03": "#4a3434",
+    "base04": "#9a8a88",
+    "base05": "#d8d0ce",
+    "base06": "#e8e2e0",
+    "base07": "#f8f4f2",
+    "base08": "#ff3d1f",
+    "base09": "#ff7a2e",
+    "base0A": "#ffc08a",
+    "base0B": "#b8cde0",
+    "base0C": "#86a2c0",
+    "base0D": "#ff0022",
+    "base0E": "#fff0d6",
+    "base0F": "#c0140a",
+    "base10": "#0e0808",
+    "base11": "#070404",
+    "base12": "#ff6a4f",
+    "base13": "#ffd8b0",
+    "base14": "#d6e6f5",
+    "base15": "#a6c0de",
+    "base16": "#ff3d55",
+    "base17": "#fffaf0"
+  },
+  "slug": "persona",
   "variant": "dark",
   "wallpaper": "/home/ianh/Pictures/persona.png",
-  "palette": {
-    "base00": "#0D0D0D",
-    "base01": "#1A1A1A",
-    "base02": "#2D2D2D",
-    "base03": "#404040",
-    "base04": "#737373",
-    "base05": "#C4C4C4",
-    "base06": "#E0E0E0",
-    "base07": "#F5F0E8",
-    "base08": "#FF1A1A",
-    "base09": "#E63939",
-    "base0A": "#CC5252",
-    "base0B": "#B36B6B",
-    "base0C": "#8C6B6B",
-    "base0D": "#FF0000",
-    "base0E": "#BF0000",
-    "base0F": "#730000"
-  }
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/persona/assets/workspace.png",
+    "iconOff": "/etc/nixos/nix/themes/persona/assets/workspace-off.png",
+    "animation": {
+      "duration": 600,
+      "easing": "inOutSine",
+      "loops": 1,
+      "origin": "center",
+      "rotation": [
+        [
+          0,
+          0
+        ],
+        [
+          0.3,
+          -12,
+          "outQuad"
+        ],
+        [
+          0.7,
+          8,
+          "inOutSine"
+        ],
+        [
+          1,
+          0,
+          "inOutSine"
+        ]
+      ],
+      "scale": [
+        [
+          0,
+          1
+        ],
+        [
+          0.3,
+          1.1,
+          "outQuad"
+        ],
+        [
+          1,
+          1,
+          "inOutSine"
+        ]
+      ]
+    }
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/persona/assets/splash.jpg"
+  },
+  "splashSource": "https://wallhaven.cc/w/l8g9q2"
 }
