@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.config
 import ".." as Jobs
 
@@ -33,9 +34,10 @@ Jobs.BaseJob {
 
         function write() {
             const writer = _createProcess(["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -z "$3" ] || { mkdir -p "$(dirname "$1")/assets" && cp "$3" "$(dirname "$1")/assets/workspace.png" && { [ -z "$4" ] || cp "$4" "$(dirname "$1")/assets/workspace-off.png"; }; }; } && printf "%s\\n" "$2" > "$1" && { git -C "$(dirname "$1")" add --intent-to-add "$(dirname "$1")" 2>/dev/null || true; }', "sh", targetPath, JSON.stringify(theme, null, 2), sticker, stickerOff], null, data => console.error("Write error:", data), exitCode => {
-                if (exitCode === 0)
+                if (exitCode === 0) {
+                    Quickshell.execDetached([FileConfig.scripts.gtkTheme.replace(/^file:\/\//, ""), targetPath, "build"]);
                     _setCompleted({ success: true, filePath: targetPath, folderName: slug, colorData: colorData, wallpaperPath: wallpaperPath });
-                else
+                } else
                     _setFailed("Failed to write file (exit code: " + exitCode + ")");
             });
             writer.running = true;

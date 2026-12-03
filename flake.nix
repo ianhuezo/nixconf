@@ -63,7 +63,18 @@
       inherit (inputs.nix-colors.lib-contrib { inherit pkgs; }) gtkThemeFromScheme;
     in
     {
-      lib = { inherit gtkThemeFromScheme; };
+      legacyPackages.${system}.gtkThemes = lib.mapAttrs (
+        name: _:
+        let
+          theme = builtins.fromJSON (builtins.readFile ./nix/themes/${name}/theme.json);
+        in
+        gtkThemeFromScheme {
+          scheme = {
+            inherit (theme) slug;
+            palette = builtins.mapAttrs (_: builtins.replaceStrings [ "#" ] [ "" ]) theme.palette;
+          };
+        }
+      ) (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./nix/themes));
       nixosConfigurations = {
         "joyboy" = lib.nixosSystem {
           inherit system;
