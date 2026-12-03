@@ -122,6 +122,8 @@ in
           # "match:namespace ^(quickshell-bar)$, blur on"
           # "match:namespace ^(quickshell-bar)$, ignore_alpha 0.1"
           "match:namespace ^(swww-daemon)$, no_anim on"
+          "match:namespace ^(quickshell-weather)$, blur on"
+          "match:namespace ^(quickshell-weather)$, ignore_alpha 0.1"
         ];
         workspace = [
           "1,monitor:${rightMonitor},default:true"

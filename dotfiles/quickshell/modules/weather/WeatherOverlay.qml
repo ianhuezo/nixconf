@@ -5,10 +5,8 @@ import Quickshell.Wayland
 import QtQuick
 import qs.config
 import qs.services
-
-// Frameless weather overlay that reads as if painted onto the wallpaper.
-// No surface, border, or gradient: text and line-art sit directly on the
-// wallpaper, kept legible by a low-alpha deep-navy outline/shadow.
+// Weather card on the wallpaper: a translucent theme-coloured panel, frosted
+// by a Hyprland blur layer rule, keeps the text legible on any backdrop.
 // Placement and styling are chosen per active wallpaper (via `swww query`).
 PanelWindow {
     id: root
@@ -79,12 +77,6 @@ PanelWindow {
     readonly property color textMain: Color.palette.base05
     readonly property color textAccent: Color.palette.base0C
     readonly property color textMuted: Color.palette.base04
-    readonly property color shadowColor: Qt.rgba(
-        Color.palette.base00.r,
-        Color.palette.base00.g,
-        Color.palette.base00.b,
-        profile.shadowAlpha
-    )
 
     implicitWidth: 560
     implicitHeight: 360
@@ -140,6 +132,15 @@ PanelWindow {
         }
     }
 
+    Rectangle {
+        width: Math.max(temperature.implicitWidth, summary.implicitWidth, details.implicitWidth, place.visible ? place.implicitWidth : 0) + 48
+        height: content.height + 36
+        radius: AppearanceConfig.radius.lg
+        color: Qt.rgba(Color.palette.base00.r, Color.palette.base00.g, Color.palette.base00.b, root.profile.shadowAlpha)
+        border.width: 1
+        border.color: Qt.rgba(Color.palette.base05.r, Color.palette.base05.g, Color.palette.base05.b, 0.12)
+    }
+
     Column {
         id: content
 
@@ -147,9 +148,9 @@ PanelWindow {
             left: parent.left
             right: parent.right
             top: parent.top
-            leftMargin: 12
-            rightMargin: 12
-            topMargin: 4
+            leftMargin: 24
+            rightMargin: 24
+            topMargin: 18
         }
         spacing: 4
 
@@ -170,17 +171,17 @@ PanelWindow {
         }
 
         Text {
+            id: temperature
             width: parent.width
             text: root.weather.temperature + "°"
             color: root.textMain
             font.family: AppearanceConfig.font.display
             font.pixelSize: Math.round(68 * root.profile.scale)
             font.weight: AppearanceConfig.font.weight.light
-            style: Text.Outline
-            styleColor: root.shadowColor
         }
 
         Text {
+            id: summary
             width: parent.width
             text: root.weather.errorMessage.length > 0
                 ? root.weather.errorMessage
@@ -190,11 +191,10 @@ PanelWindow {
             font.pixelSize: AppearanceConfig.font.size.md
             font.weight: AppearanceConfig.font.weight.medium
             elide: Text.ElideRight
-            style: Text.Outline
-            styleColor: root.shadowColor
         }
 
         Text {
+            id: details
             width: parent.width
             text: (root.weather.windDirection.length > 0 ? root.weather.windDirection + " " : "")
                 + root.weather.windSpeed + " mph   ·   "
@@ -204,11 +204,10 @@ PanelWindow {
             font.family: AppearanceConfig.font.mono
             font.pixelSize: AppearanceConfig.font.size.xs
             elide: Text.ElideRight
-            style: Text.Outline
-            styleColor: root.shadowColor
         }
 
         Text {
+            id: place
             width: parent.width
             visible: root.weather.hasData && root.weather.location.length > 0
             text: root.weather.location.toUpperCase()
@@ -218,8 +217,6 @@ PanelWindow {
             font.pixelSize: AppearanceConfig.font.size.xs
             font.letterSpacing: 1.5
             elide: Text.ElideRight
-            style: Text.Outline
-            styleColor: root.shadowColor
         }
     }
 }
