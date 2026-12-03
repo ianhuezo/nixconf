@@ -280,17 +280,18 @@ Item {
 
             Image {
                 readonly property string wallpaper: ThemeDraft.imagePath || Color.theme.wallpaper || ""
-                property bool missing: false
+                property string unthumbed: ""
+                readonly property bool missing: unthumbed === wallpaper
                 anchors.fill: parent
                 asynchronous: missing
                 sourceSize: Qt.size(width, height)
                 fillMode: Image.PreserveAspectCrop
                 source: missing ? wallpaper : wallpaper && `${Quickshell.env("HOME")}/.cache/quickshell/theme-thumbs/${Qt.md5(wallpaper).slice(0, 16)}.jpg`
                 opacity: ThemeDraft.imagePath ? 1 : 0.35
-                onWallpaperChanged: missing = false
                 onStatusChanged: if (status === Image.Error && !missing) {
-                    missing = true;
-                    Quickshell.execDetached([FileConfig.scripts.thumb.replace(/^file:\/\//, ""), wallpaper]);
+                    const failed = wallpaper;
+                    Qt.callLater(() => unthumbed = failed);
+                    Quickshell.execDetached([FileConfig.scripts.thumb.replace(/^file:\/\//, ""), failed]);
                 }
             }
 
