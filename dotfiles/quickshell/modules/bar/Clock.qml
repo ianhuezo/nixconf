@@ -40,7 +40,8 @@ Item {
             text: Qt.formatTime(new Date(), "h:mm AP")
             color: clockRoot.clockColor
             font.pixelSize: AppearanceConfig.font.size.sm
-            font.family: AppearanceConfig.font.mono
+            font.family: AppearanceConfig.font.ui
+            font.features: { "tnum": 1 }
         }
     }
 

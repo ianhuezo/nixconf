@@ -35,7 +35,8 @@ Rectangle {
             text: circleProgressRoot.statText
             color: circleProgressRoot.textColor
             font.pixelSize: AppearanceConfig.font.size.sm
-            font.family: AppearanceConfig.font.mono
+            font.family: AppearanceConfig.font.ui
+            font.features: { "tnum": 1 }
             elide: Text.ElideRight  // Truncate if still too long
             width: parent.width - anchors.rightMargin  // Constrain width
         }
