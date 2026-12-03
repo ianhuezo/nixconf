@@ -1,25 +1,70 @@
 {
-  "slug": "frieren-moonlight",
-  "name": "Frieren Moonlight",
   "author": "AI Assistant",
+  "name": "Frieren Moonweed Vivid",
+  "palette": {
+    "base00": "#0c0d22",
+    "base01": "#14173a",
+    "base02": "#1f2450",
+    "base03": "#343a6e",
+    "base04": "#8a8cc0",
+    "base05": "#c8c8ec",
+    "base06": "#dcdcf6",
+    "base07": "#eeeeff",
+    "base08": "#e8445e",
+    "base09": "#e89850",
+    "base0A": "#f0c070",
+    "base0B": "#3cc0c0",
+    "base0C": "#5cd0ff",
+    "base0D": "#4a7cff",
+    "base0E": "#9c78f0",
+    "base0F": "#a87250",
+    "base10": "#080918",
+    "base11": "#04050e",
+    "base12": "#ff6a80",
+    "base13": "#ffd890",
+    "base14": "#6ae0dc",
+    "base15": "#8ae0ff",
+    "base16": "#78a0ff",
+    "base17": "#bca0ff"
+  },
+  "slug": "frieren-looking",
   "variant": "dark",
   "wallpaper": "/home/ianh/Pictures/frieren-looking.png",
-  "palette": {
-    "base00": "#0d1420",
-    "base01": "#131b2b",
-    "base02": "#1a2536",
-    "base03": "#283448",
-    "base04": "#5d6b85",
-    "base05": "#a4aec7",
-    "base06": "#c5cfe0",
-    "base07": "#e3e8f5",
-    "base08": "#a888a3",
-    "base09": "#9b8bb8",
-    "base0A": "#8ba3c9",
-    "base0B": "#7db8d9",
-    "base0C": "#87b9d4",
-    "base0D": "#6ba5e7",
-    "base0E": "#5a7eb8",
-    "base0F": "#9d91ab"
-  }
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/frieren-looking/assets/workspace.png",
+    "iconOff": "/etc/nixos/nix/themes/frieren-looking/assets/workspace-off.png",
+    "animation": {
+      "duration": 900,
+      "easing": "inOutSine",
+      "loops": 1,
+      "origin": "bottom",
+      "rotation": [
+        [
+          0,
+          0
+        ],
+        [
+          0.25,
+          -8
+        ],
+        [
+          0.5,
+          6
+        ],
+        [
+          0.75,
+          -3
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/frieren-looking/assets/splash.jpg"
+  },
+  "splashSource": "https://wallhaven.cc/w/vp2yv5"
 }
