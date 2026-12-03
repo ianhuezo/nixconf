@@ -60,6 +60,7 @@ Singleton {
         readonly property string cutArt: root.getScriptPath('ai_color_creator/cut_art.sh')
         readonly property string pixelIcons: root.getScriptPath('ai_color_creator/pixel_icons.sh')
         readonly property string thumb: root.getScriptPath('thumb.sh')
+        readonly property string gtkTheme: root.getScriptPath('gtk_theme.sh')
     }
 
     readonly property QtObject environment: QtObject {

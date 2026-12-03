@@ -8,6 +8,7 @@ Singleton {
 
     property var theme: ({})
     property int loads: 0
+    readonly property alias themePath: themeFile.path
 
     Component.onCompleted: {
         const slug = activeFile.text().match(/\.\/([\w-]+)\/theme\.json/)?.[1] ?? "frieren";
@@ -123,6 +124,7 @@ Singleton {
                 Mako.updateColors();
                 Hyprland.updateColors();
                 Neovim.updateColors();
+                Gtk.updateColors();
             });
             return true;
         } catch (error) {

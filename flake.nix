@@ -60,8 +60,10 @@
           })
         ];
       };
+      inherit (inputs.nix-colors.lib-contrib { inherit pkgs; }) gtkThemeFromScheme;
     in
     {
+      lib = { inherit gtkThemeFromScheme; };
       nixosConfigurations = {
         "joyboy" = lib.nixosSystem {
           inherit system;
@@ -77,8 +79,7 @@
               home-manager.useUserPackages = true;
               home-manager.backupFileExtension = "hm-backup";
               home-manager.extraSpecialArgs = {
-                inherit inputs;
-                inherit (inputs.nix-colors.lib-contrib { inherit pkgs; }) gtkThemeFromScheme;
+                inherit inputs gtkThemeFromScheme;
               };
               home-manager.users.ianh.imports = [
                 ./nix/home-manager/home.nix
