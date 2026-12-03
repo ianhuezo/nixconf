@@ -403,7 +403,6 @@
     #  wget
     ifuse
     libimobiledevice
-    obs-studio
     liquidctl
     bc
     cava
