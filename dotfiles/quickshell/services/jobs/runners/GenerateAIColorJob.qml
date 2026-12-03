@@ -6,9 +6,8 @@ import ".." as Jobs
 Jobs.BaseJob {
     id: job
 
-    // Expected args: [wallpaperPath, useClaude]
+    // Expected args: [wallpaperPath]
     property string wallpaperPath: args.length > 0 ? args[0] : ""
-    property bool useClaude: args.length > 1 ? args[1] : true
 
     // Job metadata
     jobName: "Generate AI Colors"
@@ -17,59 +16,6 @@ Jobs.BaseJob {
 
     // Internal process holder
     property var generatorProcess: null
-    property var kmeansColors: null
-
-    // Function to extract colors using quantette (Wu's algorithm for optimal color quantization)
-    function extractKmeansColors(imagePath, k, callback) {
-        const colorProcess = _createProcess(
-            [FileConfig.scripts.hybridColors, imagePath, k.toString()],
-            (data) => {
-                // Parse output: (#hex,pct),(#hex,pct),...
-                const colors = parseKmeansOutput(data.trim());
-                if (callback) callback(colors);
-            },
-            (data) => {
-                if (data && !data.includes("Error:")) {
-                    console.error("Quantette color extraction stderr:", data);
-                }
-            },
-            (exitCode, exitStatus) => {
-                if (exitCode !== 0) {
-                    console.error("Quantette color extraction failed with exit code:", exitCode);
-                    if (callback) callback(null);
-                }
-            }
-        );
-
-        if (colorProcess) {
-            colorProcess.running = true;
-        } else {
-            console.error("Failed to create quantette color extraction process");
-            if (callback) callback(null);
-        }
-    }
-
-    function parseKmeansOutput(output) {
-        // Parse: (#hex,pct),(#hex,pct),...
-        const tuples = output.match(/\(#[0-9a-fA-F]+,[0-9.]+\)/g);
-        if (!tuples) return [];
-
-        return tuples.map(tuple => {
-            const match = tuple.match(/\(#([0-9a-fA-F]+),([0-9.]+)\)/);
-            if (match) {
-                return {
-                    hex: "#" + match[1],
-                    percentage: parseFloat(match[2])
-                };
-            }
-            return null;
-        }).filter(c => c !== null);
-    }
-
-    function formatKmeansColors(colors) {
-        // Format as: color1%pct1,color2%pct2,...
-        return colors.map(c => `${c.hex}%${c.percentage.toFixed(2)}`).join(',');
-    }
 
     function execute() {
         if (!wallpaperPath || wallpaperPath.length === 0) {
@@ -77,43 +23,8 @@ Jobs.BaseJob {
             return;
         }
 
-        _updateProgress(10, "Extracting colors with quantette...");
-
-        // First extract colors using quantette (Wu's algorithm), then generate AI colors
-        // Extract 32 colors for optimal color diversity
-        extractKmeansColors(wallpaperPath, 32, (colors) => {
-            if (colors && colors.length > 0) {
-                kmeansColors = colors;
-                console.log("Extracted", colors.length, "colors using quantette");
-                _updateProgress(20, "Starting AI color generation...");
-                startAIGeneration();
-            } else {
-                console.warn("Failed to extract colors, proceeding without them");
-                _updateProgress(20, "Starting AI color generation...");
-                startAIGeneration();
-            }
-        });
-    }
-
-    function startAIGeneration() {
-        const scriptPath = useClaude
-            ? FileConfig.scripts.generateClaudeWallpaper
-            : FileConfig.scripts.generateGeminiWallpaper;
-
-        if (!scriptPath) {
-            _setFailed("Script path not configured");
-            return;
-        }
-
-        // Strip file:// prefix from script location for shell execution
-        function getCleanPath(path) {
-            return path.replace(/^file:\/\//, '');
-        }
-
-        const cleanScriptPath = getCleanPath(scriptPath);
-
-        // Format kmeans colors for passing to script
-        const kmeansColorString = kmeansColors ? formatKmeansColors(kmeansColors) : "";
+        _updateProgress(20, "Starting AI color generation...");
+        const cleanScriptPath = FileConfig.scripts.generateClaudeWallpaper.replace(/^file:\/\//, '');
 
         // Helper to process AI response through parsing stages
         function processAIResponse(data) {
@@ -130,17 +41,9 @@ Jobs.BaseJob {
                 return { stage: "error", message: "No result field in AI response" };
             }
 
-            // Stage 3: Extract JSON from markdown if needed
+            // Stage 3: Extract the JSON object from any surrounding prose or fences
             let resultText = claudeResponse.result.trim();
-            const jsonBlockMatch = resultText.match(/```json\s*\n([\s\S]*?)\n```/);
-            if (jsonBlockMatch) {
-                resultText = jsonBlockMatch[1].trim();
-            } else {
-                const codeBlockMatch = resultText.match(/```\s*\n([\s\S]*?)\n```/);
-                if (codeBlockMatch) {
-                    resultText = codeBlockMatch[1].trim();
-                }
-            }
+            resultText = resultText.slice(resultText.indexOf("{"), resultText.lastIndexOf("}") + 1);
 
             // Stage 4: Parse color data JSON
             let jsonData;
@@ -159,9 +62,9 @@ Jobs.BaseJob {
             };
         }
 
-        // Create the process (pass wallpaperPath and kmeans colors)
+        // Create the process
         generatorProcess = _createProcess(
-            [cleanScriptPath, wallpaperPath, kmeansColorString],
+            [cleanScriptPath, wallpaperPath],
             (data) => {
                 // stdout handler
                 _updateProgress(60, "Processing AI response...");
@@ -179,7 +82,10 @@ Jobs.BaseJob {
                         _updateProgress(outcome.progress, outcome.message);
                         _setCompleted({
                             success: true,
-                            colorData: outcome.data,
+                            colorData: outcome.data.variants?.[0] ?? outcome.data,
+                            variants: outcome.data.variants ?? [outcome.data],
+                            splashQueries: outcome.data.splashQueries ?? [],
+                            stickerTags: outcome.data.stickerTags ?? [],
                             wallpaperPath: wallpaperPath
                         });
                         break;

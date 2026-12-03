@@ -9,6 +9,7 @@ import "modules/workspace_preview"
 import "modules/screenshots"
 import "modules/weather"
 import "modules/mascot"
+import "modules/theme_picker"
 
 ShellRoot {
     Bar {}
@@ -17,12 +18,5 @@ ShellRoot {
     Screenshots {}
     Weather {}
     Mascots {}
-
-    // Initialize ConfigManager service
-    QtObject {
-        Component.onCompleted: {
-            // Access ConfigManager to trigger initialization
-            ConfigManager.isLoaded;
-        }
-    }
+    ThemePicker {}
 }

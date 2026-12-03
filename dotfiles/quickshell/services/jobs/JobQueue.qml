@@ -193,7 +193,7 @@ Singleton {
                     queuedJobs = queuedJobs.slice();
                     job.status = "failed";
                     job.errorMessage = "Dependency job failed: " + job.dependsOnJobId;
-                    _onJobFailed(job, job.errorMessage);
+                    job.failed(job.errorMessage);
                     i--; // Adjust index after splice
                     continue;
                 }

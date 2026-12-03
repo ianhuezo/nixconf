@@ -32,8 +32,6 @@ let
     sleep 1
     swww-daemon &
     sleep 1
-    swww img ${config.home.homeDirectory}/Pictures/frieren.png --transition-type any & disown
-    sleep 1
     # Other startup commands
     dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
     nm-applet --indicator & disown
@@ -123,6 +121,7 @@ in
           # the blur off the fully transparent gaps and rounded corners.
           # "match:namespace ^(quickshell-bar)$, blur on"
           # "match:namespace ^(quickshell-bar)$, ignore_alpha 0.1"
+          "match:namespace ^(swww-daemon)$, no_anim on"
         ];
         workspace = [
           "1,monitor:${rightMonitor},default:true"
@@ -160,6 +159,7 @@ in
           "$mod, B, exec, qs ipc -p ${quickshellPath} call bar toggleBar"
           "$mod, M, exec, qs ipc -p ${quickshellPath} call screenshots toggleScreenshots"
           "$mod SHIFT, M, exec, qs ipc -p ${quickshellPath} call mascot toggle"
+          "$mod, T, exec, qs ipc -p ${quickshellPath} call themes toggle"
           "$mod SHIFT, Q, exec,loginctl terminate-user $USER"
           "$mod SHIFT, F, fullscreen"
           "$mod, N, exec, hyprctl dispatch togglefloating"
@@ -262,7 +262,7 @@ in
     gtk = {
       enable = true;
       font = {
-        name = "JetBrains Mono Nerd Font";
+        name = "Geist";
         size = 12;
       };
       theme = {

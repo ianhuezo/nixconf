@@ -14,7 +14,8 @@ Singleton {
             "YoutubeConversion": "YoutubeConversionJob.qml",
             "SaveAIColorFile": "SaveAIColorFileJob.qml",
             "ApplyAIColor": "ApplyAIColorJob.qml",
-            "GenerateAIColor": "GenerateAIColorJob.qml"
+            "GenerateAIColor": "GenerateAIColorJob.qml",
+            "ArtSearch": "ArtSearchJob.qml"
         })
 
     // Job ID counter
@@ -89,6 +90,8 @@ Singleton {
 
         job.failed.connect(error => {
             _onJobFailed(job, error);
+            if (onComplete)
+                onComplete({ success: false, error: error });
         });
 
         // Enqueue in JobQueue

@@ -10,44 +10,7 @@ with lib;
 
 let
   cfg = config.modules.neovim;
-  # Helper function to ensure color has # prefix
-  hexSuccessor = {
-    "0" = "1";
-    "1" = "2";
-    "2" = "3";
-    "3" = "4";
-    "4" = "5";
-    "5" = "6";
-    "6" = "7";
-    "7" = "8";
-    "8" = "9";
-    "9" = "A";
-    "A" = "B";
-    "a" = "B";
-    "B" = "C";
-    "b" = "C";
-    "C" = "D";
-    "c" = "D";
-    "D" = "E";
-    "d" = "E";
-    "E" = "F";
-    "e" = "F";
-    "F" = "0";
-    "f" = "0";
-  };
-
-  addHashPrefix =
-    color:
-    let
-      chars = lib.stringToCharacters color;
-      lastChar = lib.last chars;
-      restChars = lib.init chars;
-      incrementedLast = hexSuccessor.${lastChar};
-      newColor = lib.concatStrings (restChars ++ [ incrementedLast ]);
-    in
-    "#${newColor}";
-
-  base16Colors = builtins.mapAttrs (name: value: addHashPrefix value) cfg.colorScheme.palette;
+  palette = builtins.mapAttrs (_: v: "#${v}") cfg.colorScheme.palette;
 in
 {
   imports = [
@@ -72,6 +35,7 @@ in
       enable = true;
       nixpkgs.pkgs = pkgs;
       globals.mapleader = " ";
+      globals.desktop_theme_fallback = palette;
       opts = {
         number = true; # Show line numbers
         relativenumber = true; # Show relative line numbers
@@ -80,7 +44,7 @@ in
       };
       colorschemes.base16 = {
         enable = true;
-        colorscheme = base16Colors;
+        colorscheme = lib.filterAttrs (n: _: n < "base10") palette;
       };
       plugins.lualine.enable = true;
       plugins.web-devicons.enable = true;
@@ -217,64 +181,8 @@ in
     ));
 
     programs.nixvim.extraConfigLua = ''
-      -- Source dynamic colors if they exist
-      local colors_file = vim.fn.expand('${config.home.homeDirectory}/.config/nvim/colors.lua')
-      if vim.fn.filereadable(colors_file) == 1 then
-        dofile(colors_file)
-      end
-
-      -- Watch colors.lua file for external changes using libuv file system watcher
-      local function setup_color_watcher()
-        local watch_handle = vim.loop.new_fs_event()
-        if watch_handle then
-          watch_handle:start(colors_file, {}, vim.schedule_wrap(function(err, filename, events)
-            if err then
-              vim.notify("Error watching colors file: " .. err, vim.log.levels.ERROR)
-              return
-            end
-            -- Reload colors when file changes
-            if vim.fn.filereadable(colors_file) == 1 then
-              dofile(colors_file)
-              vim.notify("Colors reloaded!", vim.log.levels.INFO)
-            end
-          end))
-        end
-      end
-
-      -- Start watching after a short delay to ensure file exists
-      vim.defer_fn(setup_color_watcher, 100)
-
-      vim.api.nvim_set_hl(0, "CursorLineNr", { fg = "${base16Colors.base09}", bold = true })
-
-      vim.api.nvim_set_hl(0, "TelescopeBorder", { fg = "${base16Colors.base0B}", bg = "${base16Colors.base00}" })
-
-      vim.api.nvim_set_hl(0, "TelescopePromptNormal", { bg = "${base16Colors.base01}" })
-      vim.api.nvim_set_hl(0, "TelescopePromptBorder", { fg = "${base16Colors.base0B}", bg = "${base16Colors.base01}" })
-      vim.api.nvim_set_hl(0, "TelescopePromptTitle", { fg = "${base16Colors.base00}", bg = "${base16Colors.base0B}", bold = true })
-
-      vim.api.nvim_set_hl(0, "TelescopeResultsNormal", { bg = "${base16Colors.base00}" })
-      vim.api.nvim_set_hl(0, "TelescopeResultsBorder", { fg = "${base16Colors.base0C}", bg = "${base16Colors.base00}" })
-      vim.api.nvim_set_hl(0, "TelescopeResultsTitle", { fg = "${base16Colors.base00}", bg = "${base16Colors.base0C}", bold = true })
-
-      -- Preview window
-      vim.api.nvim_set_hl(0, "TelescopePreviewNormal", { bg = "${base16Colors.base01}" })
-      vim.api.nvim_set_hl(0, "TelescopePreviewBorder", { fg = "${base16Colors.base0E}", bg = "${base16Colors.base01}" })
-      vim.api.nvim_set_hl(0, "TelescopePreviewTitle", { fg = "${base16Colors.base00}", bg = "${base16Colors.base0E}", bold = true })
-
-      -- Selection highlight
-      vim.api.nvim_set_hl(0, "TelescopeSelection", { fg = "${base16Colors.base05}", bg = "${base16Colors.base02}", bold = true })
-
-      -- Selection highlight
-      vim.api.nvim_set_hl(0, "TelescopeSelection", { fg = "${base16Colors.base05}", bg = "${base16Colors.base02}", bold = true })
-
-      -- Matched text highlighting
-      vim.api.nvim_set_hl(0, "TelescopeMatching", { fg = "${base16Colors.base0B}", bold = true })
-
-
-      vim.api.nvim_set_hl(0, "@function", { fg = "${base16Colors.base0D}", bold = true })
-      vim.api.nvim_set_hl(0, "@method", { fg = "${base16Colors.base0D}", italic = true })
-      vim.api.nvim_set_hl(0, "@variable", { fg = "${base16Colors.base0C}" })
-      vim.api.nvim_set_hl(0, "@property", { fg = "${base16Colors.base0E}" })
+      vim.opt.rtp:append("/etc/nixos/dotfiles/nvim")
+      require("desktop_theme").setup()
 
       vim.filetype.add({
         filename = { [".env"] = "dotenv" },
@@ -533,6 +441,12 @@ in
             show_close_icon = true;
             persist_buffer_sort = true;
             show_tab_indicators = true;
+            tab_size = 0;
+            custom_areas.left.__raw = ''
+              function()
+                return { { text = string.rep(" ", vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff) } }
+              end
+            '';
           };
         };
       };

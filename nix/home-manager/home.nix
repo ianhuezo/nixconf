@@ -39,7 +39,7 @@ in
   home.username = "ianh";
   home.homeDirectory = "/home/ianh";
   #TODO for later I'll need to add this theme to places
-  colorScheme = removeAttrs fullScheme [ "theme" ];
+  colorScheme = builtins.intersectAttrs { slug = 0; name = 0; author = 0; variant = 0; palette = 0; } fullScheme;
   # theme = fullScheme.theme;
 
   modules.neovim = {
@@ -109,7 +109,7 @@ in
       minimizeToTray = false;
     };
   };
-  xdg.configFile."vesktop/settings.json".force = true;
+  home.file."${config.xdg.configHome}/vesktop/settings.json".force = true;
 
   home.activation.syncplayPlayerPath = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     cfg="${config.xdg.configHome}/syncplay.ini"

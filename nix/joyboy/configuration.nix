@@ -216,7 +216,13 @@
     noto-fonts-color-emoji
     maple-mono.NF-CN
     nerd-fonts.jetbrains-mono
+    geist-font
   ];
+  fonts.fontconfig.defaultFonts = {
+    sansSerif = [ "Geist" "Noto Sans CJK JP" ];
+    monospace = [ "Maple Mono NF CN" ];
+    emoji = [ "Noto Color Emoji" ];
+  };
 
   # Enable steam
   programs.steam = {
@@ -454,8 +460,6 @@
     wl-clipboard
     (callPackage ../gaming/poe2/exiled-exchange.nix { }) # for poe2
     (callPackage ../gaming/beyond-all-reason { })
-    (callPackage ../packages/kmeans-colors { })
-    (callPackage ../packages/quantette-cli { })
     (callPackage ../packages/graphify { })
     (callPackage ../packages/pi-coding-agent { })
     (callPackage ../packages/oh-my-pi { })

@@ -1,99 +1,55 @@
 import QtQuick
-import Quickshell.Io
+import qs.config
 import ".." as Jobs
-import "../../../libs/nix/nix.js" as Nix
 
 Jobs.BaseJob {
     id: job
 
-    // Expected args: [colorData, filePath]
-    // If dependencyResult exists, use it instead of args[0]
-    property var colorData: {
-        if (dependencyResult && dependencyResult.colorData) {
-            return dependencyResult.colorData;
-        }
-        return args.length > 0 ? args[0] : null;
-    }
+    // Expected args: [colorData, filePath, wallpaperPath]
+    property var colorData: dependencyResult?.colorData ?? (args.length > 0 ? args[0] : null)
     property string filePath: args.length > 1 ? args[1] : "/etc/nixos/nix/themes"
-    property string wallpaperPath: {
-        // Get from dependency result (from GenerateAIColorJob)
-        if (dependencyResult && dependencyResult.wallpaperPath) {
-            return dependencyResult.wallpaperPath;
-        }
-        // Or from args[2] if provided directly
-        return args.length > 2 ? args[2] : "";
-    }
+    property string wallpaperPath: dependencyResult?.wallpaperPath || (args.length > 2 ? args[2] : "")
 
-    // Job metadata
     jobName: "Save AI Colors"
     notificationIcon: "document-save"
 
     function execute() {
-        if (!colorData) {
-            _setFailed("No color data provided");
+        const slug = wallpaperPath ? wallpaperPath.split("/").pop().replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-") : colorData?.slug;
+        if (!slug) {
+            _setFailed(colorData ? "The slug was not found, so file name was not created" : "No color data provided");
             return;
         }
+        const theme = Object.assign({}, colorData, { slug: slug }, wallpaperPath ? { wallpaper: wallpaperPath } : {});
+        const splash = theme.splash;
+        const sticker = theme.workspace?.file ?? "";
+        const stickerOff = theme.workspace?.fileOff ?? "";
+        const animation = theme.workspace?.animation;
+        delete theme.splash;
+        delete theme.workspace;
+        const targetPath = `${filePath}/${slug}/theme.json`;
+        const splashPath = `${filePath}/${slug}/assets/splash.jpg`;
+        if (sticker)
+            theme.workspaces = Object.assign({ offColor: "base04" }, theme.workspaces, { icon: `${filePath}/${slug}/assets/workspace.png` }, stickerOff ? { iconOff: `${filePath}/${slug}/assets/workspace-off.png` } : {}, animation ? { animation } : {});
 
-        if (!filePath || filePath.length === 0) {
-            _setFailed("No file path provided");
-            return;
-        }
-
-        _updateProgress(10, "Preparing to save colors...");
-
-        // Get the folder name from slug
-        const folderName = colorData["slug"];
-        if (!folderName) {
-            _setFailed("The slug was not found, so file name was not created");
-            return;
-        }
-
-        // Add wallpaper path to colorData if provided
-        let finalColorData = colorData;
-        if (wallpaperPath && wallpaperPath.length > 0) {
-            finalColorData = Object.assign({}, colorData);
-            finalColorData.wallpaper = wallpaperPath;
-        }
-
-        // Convert JSON to Nix format
-        const nixString = Nix.jsonToNix(finalColorData, 2);
-        const targetPath = `${filePath}/${folderName}/default.nix`;
-
-        _updateProgress(30, "Writing to file...");
-
-        const builtCommand = `mkdir -p ${filePath}/${folderName} && echo '${nixString}' > ${targetPath}`;
-        const writeProcess = _createProcess(
-            ["sh", "-c", builtCommand],
-            null, // no stdout handler
-            (data) => {
-                if (data && data.length > 0) {
-                    console.error("Write error:", data);
-                }
-            },
-            (exitCode, exitStatus) => {
-                if (exitCode === 0) {
-                    _updateProgress(100, "Colors saved successfully");
-
-                    const result = {
-                        success: true,
-                        filePath: targetPath,
-                        folderName: folderName,
-                        colorData: colorData,
-                        wallpaperPath: wallpaperPath
-                    };
-
-                    _setCompleted(result);
-                } else {
+        function write() {
+            const writer = _createProcess(["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -z "$3" ] || { mkdir -p "$(dirname "$1")/assets" && cp "$3" "$(dirname "$1")/assets/workspace.png" && { [ -z "$4" ] || cp "$4" "$(dirname "$1")/assets/workspace-off.png"; }; }; } && printf "%s\\n" "$2" > "$1" && { git -C "$(dirname "$1")" add --intent-to-add "$(dirname "$1")" 2>/dev/null || true; }', "sh", targetPath, JSON.stringify(theme, null, 2), sticker, stickerOff], null, data => console.error("Write error:", data), exitCode => {
+                if (exitCode === 0)
+                    _setCompleted({ success: true, filePath: targetPath, folderName: slug, colorData: colorData, wallpaperPath: wallpaperPath });
+                else
                     _setFailed("Failed to write file (exit code: " + exitCode + ")");
-                }
-            }
-        );
-
-        if (!writeProcess) {
-            _setFailed("Failed to create write process");
-            return;
+            });
+            writer.running = true;
         }
 
-        writeProcess.running = true;
+        if (!splash)
+            return write();
+        const cut = _createProcess([FileConfig.scripts.cutArt.replace(/^file:\/\//, ""), splash.full, splash.cx, splash.cy, splash.zoom, splashPath].map(String), null, null, exitCode => {
+            if (exitCode === 0) {
+                theme.assets = Object.assign({}, theme.assets, { splashArt: splashPath });
+                theme.splashSource = splash.source;
+            }
+            write();
+        });
+        cut.running = true;
     }
 }

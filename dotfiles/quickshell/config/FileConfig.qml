@@ -14,33 +14,16 @@ Singleton {
     readonly property string environmentRootPath: configPath
     readonly property string homePath: 'Music'
 
-    // Art paths - defaults as fallback, updated by ConfigManager
-    property string splashArtPath: Qt.resolvedUrl(`${assetsRootPath}/frieren/camp-crop.jpg`)
-    property string dashboardAppLauncher: Qt.resolvedUrl(`${assetsRootPath}/frieren/mimic.png`)
-    property string youtubeConverter: Qt.resolvedUrl(`${assetsRootPath}/global/youtube.png`)
-    property string downloadingVideoMP3: Qt.resolvedUrl(`${assetsRootPath}/frieren/fern-pout.gif`)
-    property string themeChooser: Qt.resolvedUrl(`${assetsRootPath}/frieren/lookup.png`)
-
-    // Update from ConfigManager on initialization
-    Component.onCompleted: {
-        updateFromConfig();
+    function asset(key, fallback) {
+        const path = Color.theme.assets?.[key] ?? fallback;
+        return Qt.resolvedUrl(path.startsWith("/") ? path : `${assetsRootPath}/${path}`);
     }
 
-    // Update paths when ConfigManager assets change
-    Connections {
-        target: ConfigManager
-        function onAssetsUpdated() {
-            root.updateFromConfig();
-        }
-    }
-
-    function updateFromConfig() {
-        root.splashArtPath = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.splashArt}`);
-        root.dashboardAppLauncher = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.dashboardAppLauncher}`);
-        root.youtubeConverter = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.youtubeConverter}`);
-        root.downloadingVideoMP3 = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.downloadingVideoMP3}`);
-        root.themeChooser = Qt.resolvedUrl(`${root.assetsRootPath}/${ConfigManager.assets.themeChooser}`);
-    }
+    readonly property string splashArtPath: asset("splashArt", "frieren/camp-crop.jpg")
+    readonly property string dashboardAppLauncher: asset("dashboardAppLauncher", "frieren/mimic.png")
+    readonly property string youtubeConverter: asset("youtubeConverter", "global/youtube.png")
+    readonly property string downloadingVideoMP3: asset("downloadingVideoMP3", "frieren/fern-pout.gif")
+    readonly property string themeWizard: asset("themeWizard", "frieren/lookup.png")
 
     function getIconPath(iconName) {
         //for icons that are not from font packages
@@ -72,15 +55,14 @@ Singleton {
         readonly property string downloadYoutube: root.getScriptPath('yt_to_mp3/youtube_dl.sh')
         readonly property string saveMP3: root.getScriptPath('yt_to_mp3/create_mp3_metadata.sh')
         readonly property string extractMP3AlbumImage: root.getScriptPath('yt_to_mp3/extract_mp3_image.sh')
-        readonly property string generateWallpaper: root.getScriptPath('ai_color_creator/generate_wallpaper.sh')
         readonly property string generateClaudeWallpaper: root.getScriptPath('ai_color_creator/generate_claude_wallpaper.sh')
-        readonly property string generateAIColorPrompt: root.getScriptPath('ai_color_creator/prompt.md')
-        readonly property string kmeansColors: root.getScriptPath('kmeans_colors/kmeans.sh')
-        readonly property string hybridColors: root.getScriptPath('hybrid_colors/hybrid_extract.sh')
+        readonly property string artSearch: root.getScriptPath('ai_color_creator/art_search.sh')
+        readonly property string cutArt: root.getScriptPath('ai_color_creator/cut_art.sh')
+        readonly property string pixelIcons: root.getScriptPath('ai_color_creator/pixel_icons.sh')
+        readonly property string thumb: root.getScriptPath('thumb.sh')
     }
 
     readonly property QtObject environment: QtObject {
-        readonly property string geminiAPIKeyPath: root.getEnvironmentPath('gemini/api.json')
         readonly property string wallhavenAPIKeyPath: root.getEnvironmentPath('wallhaven/api.json')
     }
 }

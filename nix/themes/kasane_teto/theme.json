@@ -1,0 +1,41 @@
+{
+  "author": "AI Assistant",
+  "name": "Teto Crimson Static",
+  "palette": {
+    "base00": "#1c1517",
+    "base01": "#271c1f",
+    "base02": "#34262a",
+    "base03": "#4e3b40",
+    "base04": "#9b8b91",
+    "base05": "#d4cad0",
+    "base06": "#e4dbe0",
+    "base07": "#f3edf0",
+    "base08": "#d8303a",
+    "base09": "#c4502f",
+    "base0A": "#c09858",
+    "base0B": "#a3976a",
+    "base0C": "#a6a1bf",
+    "base0D": "#ec8075",
+    "base0E": "#b86888",
+    "base0F": "#8a2430",
+    "base10": "#140e10",
+    "base11": "#0c0809",
+    "base12": "#f2555c",
+    "base13": "#d8b476",
+    "base14": "#bfb388",
+    "base15": "#c4c0d8",
+    "base16": "#f7a49a",
+    "base17": "#d18aa6"
+  },
+  "slug": "kasane_teto",
+  "variant": "dark",
+  "wallpaper": "/home/ianh/Pictures/kasane_teto.jpg",
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/kasane_teto/assets/workspace.png"
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/kasane_teto/assets/splash.jpg"
+  },
+  "splashSource": "https://wallhaven.cc/w/k8wr6d"
+}

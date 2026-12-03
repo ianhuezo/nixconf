@@ -4,7 +4,7 @@ import Quickshell.Wayland
 import qs.config
 import qs.services
 import "root:/modules/music_popup"
-import qs.modules.dashboard.ThemeViewer
+import qs.modules.dashboard.ThemeWizard
 
 PanelWindow {
     id: root
@@ -102,7 +102,7 @@ PanelWindow {
 
     Component {
         id: themeComponent
-        Theme {
+        ThemeWizard {
             id: themePicker
 
             onFolderOpen: isOpen => {
@@ -128,8 +128,8 @@ PanelWindow {
             loaderComponent: youtubeComponent
         },
         {
-            appName: 'Desktop Theme Creator',
-            iconLocation: FileConfig.themeChooser,
+            appName: 'Desktop Theme Wizard',
+            iconLocation: FileConfig.themeWizard,
             selected: false,
             mipmap: true,
             loaderComponent: themeComponent

@@ -2,15 +2,40 @@ pragma Singleton
 import Quickshell
 import QtQuick
 import Quickshell.Io
-import "root:/libs/nix/nix.js" as NixUtil
 
 Singleton {
     id: root
 
+    property var theme: ({})
+    property int loads: 0
+
     Component.onCompleted: {
-        // Try to load theme from a default location or config
-        let themePath = "/etc/nixos/nix/themes/dark-ethereal/default.nix";
-        loadTheme(themePath);
+        const slug = activeFile.text().match(/\.\/([\w-]+)\/theme\.json/)?.[1] ?? "frieren";
+        if (loadTheme(`/etc/nixos/nix/themes/${slug}/theme.json`) && theme.wallpaper)
+            Swww.updateWallpaper(theme.wallpaper, true);
+    }
+
+    function applyTheme(slug, wallpaper) {
+        if (!loadTheme(`/etc/nixos/nix/themes/${slug}/theme.json`))
+            return false;
+        activeFile.setText(activeFile.text().replace(/\.\/[\w-]+\/theme\.json/, `./${slug}/theme.json`));
+        if (wallpaper || theme.wallpaper)
+            Swww.updateWallpaper(wallpaper || theme.wallpaper);
+        return true;
+    }
+
+    FileView {
+        id: activeFile
+        path: "/etc/nixos/nix/themes/active.nix"
+        blockAllReads: true
+    }
+
+    IpcHandler {
+        target: "theme"
+
+        function apply(slug: string): string {
+            return root.applyTheme(slug, "") ? root.theme.name : "failed to load " + slug;
+        }
     }
 
     // Store original colors for fallback
@@ -56,93 +81,22 @@ Singleton {
         property color base0D: root.defaultPalette.base0D
         property color base0E: root.defaultPalette.base0E
         property color base0F: root.defaultPalette.base0F
+        property color base10: root.defaultPalette.base00
+        property color base11: root.defaultPalette.base00
+        property color base12: root.defaultPalette.base08
+        property color base13: root.defaultPalette.base0A
+        property color base14: root.defaultPalette.base0B
+        property color base15: root.defaultPalette.base0C
+        property color base16: root.defaultPalette.base0D
+        property color base17: root.defaultPalette.base0E
     }
+    readonly property var baseKeys: Array.from({ length: 24 }, (_, i) => "base" + i.toString(16).toUpperCase().padStart(2, "0"))
+    readonly property var base24Fallback: ({ base10: "base00", base11: "base00", base12: "base08", base13: "base0A", base14: "base0B", base15: "base0C", base16: "base0D", base17: "base0E" })
+    readonly property var paletteData: baseKeys.filter(k => k < "base10" || theme.palette?.[k]).map(k => ({ name: k, color: palette[k] }))
+
     function convertPaletteToArray(jsonPalette) {
-        var paletteArray = [];
-
-        // Define the order of base colors (base00 to base0F)
-        var baseKeys = ["base00", "base01", "base02", "base03", "base04", "base05", "base06", "base07", "base08", "base09", "base0A", "base0B", "base0C", "base0D", "base0E", "base0F"];
-
-        // Convert each palette entry
-        for (var i = 0; i < baseKeys.length; i++) {
-            var key = baseKeys[i];
-            if (jsonPalette.hasOwnProperty(key)) {
-                paletteArray.push({
-                    name: key,
-                    color: jsonPalette[key]
-                });
-            }
-        }
-
-        return paletteArray;
+        return baseKeys.filter(k => jsonPalette[k]).map(k => ({ name: k, color: jsonPalette[k] }));
     }
-
-    property var paletteData: [
-        {
-            name: "base00",
-            color: root.palette.base00
-        },
-        {
-            name: "base01",
-            color: root.palette.base01
-        },
-        {
-            name: "base02",
-            color: root.palette.base02
-        },
-        {
-            name: "base03",
-            color: root.palette.base03
-        },
-        {
-            name: "base04",
-            color: root.palette.base04
-        },
-        {
-            name: "base05",
-            color: root.palette.base05
-        },
-        {
-            name: "base06",
-            color: root.palette.base06
-        },
-        {
-            name: "base07",
-            color: root.palette.base07
-        },
-        {
-            name: "base08",
-            color: root.palette.base08
-        },
-        {
-            name: "base09",
-            color: root.palette.base09
-        },
-        {
-            name: "base0A",
-            color: root.palette.base0A
-        },
-        {
-            name: "base0B",
-            color: root.palette.base0B
-        },
-        {
-            name: "base0C",
-            color: root.palette.base0C
-        },
-        {
-            name: "base0D",
-            color: root.palette.base0D
-        },
-        {
-            name: "base0E",
-            color: root.palette.base0E
-        },
-        {
-            name: "base0F",
-            color: root.palette.base0F
-        }
-    ]
 
     FileView {
         id: themeFile
@@ -152,61 +106,27 @@ Singleton {
     function loadTheme(path: string): bool {
         console.log("loadTheme() called with path:", path);
         try {
-            // Set the path and force reload to avoid caching
             themeFile.path = Qt.resolvedUrl(path);
-            themeFile.reload();  // Force fresh read of the file
-            let fileContent = themeFile.text();
-            console.log("File content length:", fileContent ? fileContent.length : 0);
-
-            if (!fileContent) {
-                console.warn("Failed to load theme file:", path);
-                resetToDefault();
-                return false;
-            }
-
-            // Parse JSON
-            let themeData = NixUtil.nixToJson(fileContent);
-            console.log("Parsed theme data:", JSON.stringify(themeData, null, 2));
-
-            // Validate that it's a proper theme object
+            themeFile.reload();
+            const themeData = JSON.parse(themeFile.text() || "{}");
             if (!themeData.palette) {
-                console.warn("Invalid theme format: missing 'palette' object");
-                resetToDefault();
+                console.warn("Invalid or missing theme:", path);
                 return false;
             }
-
-            // Apply colors using EXPLICIT keys instead of Object.keys()
-            let newPalette = themeData.palette;
-            console.log("About to apply palette - first color base00:", newPalette.base00);
-            let baseKeys = ["base00", "base01", "base02", "base03", "base04", "base05", "base06", "base07", "base08", "base09", "base0A", "base0B", "base0C", "base0D", "base0E", "base0F"];
-
-            for (let i = 0; i < baseKeys.length; i++) {
-                let key = baseKeys[i];
-                if (newPalette.hasOwnProperty(key)) {
-                    palette[key] = newPalette[key];
-                }
-            }
-
+            root.theme = themeData;
+            loads++;
+            for (const key of baseKeys)
+                palette[key] = themeData.palette[key] ?? themeData.palette[base24Fallback[key]] ?? palette[key];
             console.log("Theme loaded successfully:", path);
-            console.log("New palette base00:", palette.base00.toString(), "base0D:", palette.base0D.toString());
-            console.log("Triggering color updates for all services...");
-
-            // Trigger color updates for all services after palette changes propagate
             Qt.callLater(() => {
                 Kitty.updateColors();
-                console.log("Kitty update triggered");
-                // Mako.updateColors();
-                // console.log("Mako update triggered");
+                Mako.updateColors();
                 Hyprland.updateColors();
-                console.log("Hyprland update triggered");
                 Neovim.updateColors();
-                console.log("Neovim update triggered");
             });
-
             return true;
         } catch (error) {
             console.error("Error loading theme:", error.message);
-            resetToDefault();
             return false;
         }
     }
@@ -229,7 +149,7 @@ Singleton {
 
         // If base00 (background) is dark, use light border for dark colors
         // If base00 is light, use dark border for light colors
-        var base00Luminance = getLuminance(Color.paletteData[0].color); // Assuming base00 is first
+        var base00Luminance = getLuminance(palette.base00);
         var isBase00Dark = base00Luminance < 0.5;
 
         if (isBase00Dark) {
@@ -239,6 +159,12 @@ Singleton {
             // Light theme - use dark border for very light colors
             return luminance > 0.9 ? "#999999" : "transparent";
         }
+    }
+
+    function contrast(a, b) {
+        const lum = hex => getLuminance({ r: parseInt(hex.slice(1, 3), 16) / 255, g: parseInt(hex.slice(3, 5), 16) / 255, b: parseInt(hex.slice(5, 7), 16) / 255 });
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
     }
 
     function getLuminance(color) {
@@ -255,15 +181,5 @@ Singleton {
         var bLinear = srgbToLinear(b);
 
         return 0.2126 * rLinear + 0.7152 * gLinear + 0.0722 * bLinear;
-    }
-
-    function resetToDefault(): void {
-        let baseKeys = ["base00", "base01", "base02", "base03", "base04", "base05", "base06", "base07", "base08", "base09", "base0A", "base0B", "base0C", "base0D", "base0E", "base0F"];
-
-        for (let i = 0; i < baseKeys.length; i++) {
-            let key = baseKeys[i];
-            palette[key] = defaultPalette[key];
-        }
-        console.log("Theme reset to default");
     }
 }

@@ -20,28 +20,6 @@ Extract a **cohesive color scheme** from the wallpaper for terminal, editor, and
 - Dark wallpaper → `"variant": "dark"`, base00 = deep atmospheric tone
 - Light wallpaper → `"variant": "light"`, base00 = warm/cool white
 
-**3. K-Means Color Reference (Use as Inspiration, Not Prescription)**
-The following 32 colors were extracted from the wallpaper via k-means clustering, shown as HEX = HSL (percentage):
-
-(Note: We extract 32 clusters instead of 16 to better capture minority accent colors that might otherwise be absorbed into dominant tones. Look for interesting low-percentage colors!)
-
-**KMEANS_COLORS_PLACEHOLDER**
-
-**Understanding HSL values**:
-- **Hue (0-360°)**: The color angle - blues ~210-240°, purples ~270-300°, reds ~0°/360°, greens ~120°, yellows ~60°
-- **Saturation (0-100%)**: Color intensity - low saturation = grayish/muted, high = vivid
-- **Lightness (0-100%)**: Brightness - 0% = black, 50% = pure color, 100% = white
-
-**IMPORTANT**: These are *statistical samples*, not your final palette. Use them as:
-- **Mood validators**: High % colors confirm the dominant atmosphere (backgrounds should align with their hue/lightness)
-- **Saturation guidance**: Notice if the image is muted (low S%) or vibrant (high S%) and match that energy
-- **Accent inspiration**: Low % colors (<5%) reveal subtle details worth amplifying - boost their saturation if needed!
-- **Creative freedom**: If you see potential colors the image *could* support (warmer highlights, cooler shadows), add them! The kmeans data is mechanical - your job is artistic.
-
-**Example**: If kmeans shows mostly hsl(220, 15%, 12%) but you see moonlight could justify hsl(200, 30%, 85%) or shadows could be warmer hsl(260, 20%, 8%), use those!
-
----
-
 ## Color Extraction Rules
 
 ### **Base00-07: The Foundation**
@@ -101,6 +79,10 @@ If the wallpaper is:
 
 ---
 
+### **Base10-17: base24 extras**
+- base10, base11: backgrounds darker than base00 (base11 darkest)
+- base12-base17: brighter versions of base08, base0A, base0B, base0C, base0D, base0E (terminal bright colours)
+
 ## Validation Checklist
 - [ ] **Cohesion**: Palette blends seamlessly with wallpaper
 - [ ] **No Outliers**: Every color exists (or could exist) in the image
@@ -111,7 +93,17 @@ If the wallpaper is:
 ---
 
 ## Output
-Return ONLY valid JSON:
+Return ONLY valid JSON: an object `{ "variants": [ ... ], "splashQueries": [ ... ], "stickerTags": [ ... ] }`.
+
+`splashQueries`: 2-3 short image search queries (1-3 words each, such as a character, series or subject name) for tall portrait art to show beside the wallpaper: same subject, series or mood, but a different picture.
+
+`stickerTags`: 2-3 Danbooru-style tags for a small sticker of the subject to use as a workspace icon (a character tag such as `fern_(sousou_no_frieren)`, or an object tag such as `lantern` when there is no character).
+
+`variants`: three themes shaped like the one below, each with its own slug and name:
+1. faithful: the wallpaper's colours as they are
+2. vivid: same mood, more saturated accents
+3. soft: same mood, muted accents and gentler contrast
+
 ```json
 {
   "slug": "theme-name",
@@ -134,9 +126,17 @@ Return ONLY valid JSON:
     "base0C": "#HEX",
     "base0D": "#HEX",
     "base0E": "#HEX",
-    "base0F": "#HEX"
+    "base0F": "#HEX",
+    "base10": "#HEX",
+    "base11": "#HEX",
+    "base12": "#HEX",
+    "base13": "#HEX",
+    "base14": "#HEX",
+    "base15": "#HEX",
+    "base16": "#HEX",
+    "base17": "#HEX"
   }
 }
 ```
 
-**Now analyze the wallpaper. Extract its true color story. Generate the JSON.**
+**Now analyze the wallpaper. Extract its true color story. Generate the three variants.**

@@ -29,7 +29,7 @@ Item {
             if (!dashboard.active) {
                 return [];
             }
-            Hyprland.focusedWorkspace ? [Hyprland.focusedWorkspace.monitor] : [];
+            return Quickshell.screens.filter(s => s.name === Hyprland.focusedWorkspace?.monitor?.name);
         }
 
         delegate: DashboardWindow {

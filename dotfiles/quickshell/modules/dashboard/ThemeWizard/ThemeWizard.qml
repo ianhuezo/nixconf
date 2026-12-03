@@ -1,0 +1,592 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Shapes
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Widgets
+import qs.services
+import qs.services.jobs as Jobs
+import qs.config
+import qs.components
+
+Item {
+    id: root
+    anchors.fill: parent
+    signal folderOpen(bool isOpen)
+    readonly property var paletteData: ThemeDraft.theme ? Color.convertPaletteToArray(ThemeDraft.theme.palette) : Color.paletteData
+    readonly property var steps: ["Wallpaper", "Palette", "Splash", "Bar", "Apply"]
+
+    component Dice: IconButton {
+        id: dice
+        property bool busy
+        iconText: ""
+        disabled: !ThemeDraft.theme
+
+        Die {
+            id: die
+            anchors.centerIn: parent
+            body: dice.disabled ? Color.palette.base04 : Color.palette.base07
+            pip: Color.palette.base00
+            accent: Color.palette.base08
+        }
+
+        Timer {
+            interval: 900
+            repeat: true
+            running: dice.busy
+            triggeredOnStart: true
+            onTriggered: {
+                die.value = 1 + Math.floor(Math.random() * 6);
+                roll.restart();
+            }
+        }
+
+        NumberAnimation {
+            id: roll
+            target: die
+            property: "rotation"
+            from: 0
+            to: 360
+            duration: 450
+            easing.type: Easing.OutBack
+        }
+    }
+
+    component Status: Text {
+        anchors.verticalCenter: parent.verticalCenter
+        color: Color.palette.base04
+        font.family: AppearanceConfig.font.ui
+        font.pixelSize: AppearanceConfig.font.size.sm
+    }
+
+    Column {
+        id: content
+        width: parent.width * 0.8
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 14
+
+        Item {
+            id: chips
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: chipRow.width
+            height: chipRow.height
+            readonly property Item current: chipRepeater.count ? chipRepeater.itemAt(ThemeDraft.step) : null
+            readonly property real toLeft: current?.x ?? 0
+            readonly property real toRight: toLeft + (current?.width ?? 0)
+            property real leftEdge: toLeft
+            property real rightEdge: toRight
+            property bool ready: false
+            readonly property real restWidth: toRight - toLeft
+            readonly property real fillWidth: Math.max(1, rightEdge - leftEdge)
+            readonly property real fill: Math.max(0.15, Math.min(1, Math.pow(restWidth / fillWidth, 2)))
+            readonly property real surface: height * (0.12 + 0.76 * (1 - fill))
+            readonly property real amp: Math.min(4, Math.abs(fillWidth - restWidth) * 0.08)
+            readonly property var wave: {
+                const points = [];
+                for (let i = 0; i <= 24; i++) {
+                    const x = leftEdge + fillWidth * i / 24;
+                    points.push(Qt.point(x, surface + amp * Math.sin(x / 6 + (leftEdge + rightEdge) / 40)));
+                }
+                points.push(Qt.point(rightEdge, height), Qt.point(leftEdge, height));
+                return points;
+            }
+
+            function go(index) {
+                const forward = index > ThemeDraft.step;
+                const lead = forward ? rightSpring : leftSpring;
+                const trail = forward ? leftSpring : rightSpring;
+                lead.spring = 1.4;
+                lead.damping = 0.3;
+                trail.spring = 0.6;
+                trail.damping = 0.2;
+                ThemeDraft.step = index;
+            }
+
+            Component.onCompleted: Qt.callLater(() => ready = true)
+
+            Behavior on leftEdge {
+                enabled: chips.ready
+
+                SpringAnimation {
+                    id: leftSpring
+                    spring: 1.4
+                    damping: 0.3
+                    epsilon: 0.1
+                }
+            }
+
+            Behavior on rightEdge {
+                enabled: chips.ready
+
+                SpringAnimation {
+                    id: rightSpring
+                    spring: 1.4
+                    damping: 0.3
+                    epsilon: 0.1
+                }
+            }
+
+            component ChipText: Text {
+                font.family: AppearanceConfig.font.ui
+                font.pixelSize: AppearanceConfig.font.size.sm
+                font.weight: Font.DemiBold
+            }
+
+            Row {
+                id: chipRow
+                spacing: 28
+
+                Repeater {
+                    id: chipRepeater
+                    model: root.steps
+
+                    ChipText {
+                        text: (index + 1) + "  " + modelData
+                        color: Color.palette.base04
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: chips.go(index)
+                        }
+                    }
+                }
+            }
+
+            Row {
+                id: fillRow
+                visible: false
+                layer.enabled: true
+                spacing: chipRow.spacing
+
+                Repeater {
+                    model: root.steps
+
+                    ChipText {
+                        text: (index + 1) + "  " + modelData
+                        color: Color.palette.base0D
+                    }
+                }
+            }
+
+            Shape {
+                id: waveMask
+                width: chips.width
+                height: chips.height
+                visible: false
+                layer.enabled: true
+
+                ShapePath {
+                    fillColor: "white"
+                    strokeWidth: -1
+
+                    PathPolyline {
+                        path: chips.wave
+                    }
+                }
+            }
+
+            MultiEffect {
+                anchors.fill: fillRow
+                source: fillRow
+                maskEnabled: true
+                maskSource: waveMask
+            }
+        }
+
+        Rectangle {
+            width: parent.width
+            height: swatches.height + 20
+            radius: 8
+            color: Color.palette.base03
+
+            Grid {
+                id: swatches
+                anchors.centerIn: parent
+                columns: 8
+                spacing: 10
+
+                Repeater {
+                    model: root.paletteData
+
+                    Rectangle {
+                        id: colorRect
+                        width: 15
+                        height: 15
+                        color: modelData.color
+                        radius: AppearanceConfig.calculateRadius(width, height, 'round')
+                        border.width: 1
+                        border.color: Color.getBorderColor(colorRect.color)
+
+                        property bool hovered: false
+
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onEntered: colorRect.hovered = true
+                            onExited: colorRect.hovered = false
+                        }
+
+                        Rectangle {
+                            id: tooltip
+                            width: tooltipText.width + 16
+                            height: tooltipText.height + 12
+                            color: Color.palette.base01
+                            border.color: Color.palette.base03
+                            border.width: 1
+                            radius: 6
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.top
+                            anchors.bottomMargin: 8
+                            visible: colorRect.hovered
+                            opacity: colorRect.hovered ? 1.0 : 0.0
+
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: 200
+                                    easing.type: Easing.InOutQuad
+                                }
+                            }
+
+                            Text {
+                                id: tooltipText
+                                anchors.centerIn: parent
+                                text: modelData.name + "\n" + colorRect.color.toString().toUpperCase()
+                                color: Color.palette.base05
+                                font.pixelSize: 11
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+
+                            Rectangle {
+                                width: 8
+                                height: 8
+                                color: tooltip.color
+                                rotation: 45
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.top: parent.bottom
+                                anchors.topMargin: -4
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ClippingRectangle {
+            width: parent.width
+            height: 220
+            radius: 10
+            color: Color.palette.base01
+
+            Image {
+                readonly property string wallpaper: ThemeDraft.imagePath || Color.theme.wallpaper || ""
+                property bool missing: false
+                anchors.fill: parent
+                asynchronous: missing
+                sourceSize: Qt.size(width, height)
+                fillMode: Image.PreserveAspectCrop
+                source: missing ? wallpaper : wallpaper && `${Quickshell.env("HOME")}/.cache/quickshell/theme-thumbs/${Qt.md5(wallpaper).slice(0, 16)}.jpg`
+                opacity: ThemeDraft.imagePath ? 1 : 0.35
+                onWallpaperChanged: missing = false
+                onStatusChanged: if (status === Image.Error && !missing) {
+                    missing = true;
+                    Quickshell.execDetached([FileConfig.scripts.thumb.replace(/^file:\/\//, ""), wallpaper]);
+                }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: !ThemeDraft.imagePath
+                text: "Pick a wallpaper to start"
+                color: Color.palette.base05
+                font.family: AppearanceConfig.font.ui
+                font.pixelSize: AppearanceConfig.font.size.md
+            }
+
+            Column {
+                visible: ThemeDraft.step === 1 && ThemeDraft.variants.length > 0
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 10
+                spacing: 6
+
+                Repeater {
+                    model: ThemeDraft.variants
+
+                    Rectangle {
+                        width: parent.width
+                        height: 30
+                        radius: 6
+                        color: Qt.rgba(Color.palette.base01.r, Color.palette.base01.g, Color.palette.base01.b, 0.85)
+                        border.width: index === ThemeDraft.chosen ? 2 : 0
+                        border.color: Color.palette.base0D
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 10
+                            spacing: 5
+
+                            Text {
+                                width: 130
+                                elide: Text.ElideRight
+                                text: modelData.name
+                                color: Color.palette.base05
+                                font.family: AppearanceConfig.font.ui
+                                font.pixelSize: AppearanceConfig.font.size.sm
+                            }
+
+                            Repeater {
+                                model: Color.convertPaletteToArray(modelData.palette).slice(0, 16)
+
+                                Rectangle {
+                                    width: 11
+                                    height: 11
+                                    radius: 6
+                                    color: modelData.color
+                                }
+                            }
+
+                            Text {
+                                readonly property real ratio: Color.contrast(modelData.palette.base05, modelData.palette.base00)
+                                text: ratio.toFixed(1) + ":1"
+                                color: ratio >= 4.5 ? Color.palette.base0B : Color.palette.base08
+                                font.family: AppearanceConfig.font.ui
+                                font.pixelSize: AppearanceConfig.font.size.xs
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ThemeDraft.chosen = index
+                        }
+                    }
+                }
+            }
+
+            Row {
+                visible: ThemeDraft.step === 2 && ThemeDraft.splashPicks.length > 0
+                anchors.centerIn: parent
+                spacing: 14
+
+                Repeater {
+                    model: ThemeDraft.splashPicks
+
+                    Rectangle {
+                        width: 58
+                        height: 212
+                        radius: 6
+                        color: Color.palette.base01
+                        border.width: index === ThemeDraft.splashChosen ? 2 : 0
+                        border.color: Color.palette.base0D
+
+                        CroppedImage {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            source: modelData.thumb
+                            crop: modelData
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ThemeDraft.splashChosen = index
+                        }
+                    }
+                }
+            }
+
+            Column {
+                visible: ThemeDraft.step === 3 && ThemeDraft.workspaceOptions.length > 0
+                anchors.centerIn: parent
+                spacing: 18
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: lampRow.width + 32
+                    height: 42
+                    radius: 10
+                    color: ThemeDraft.theme?.palette.base00 ?? Color.palette.base00
+
+                    TapHandler {
+                        onTapped: lampRepeater.itemAt(2).motion.restart()
+                    }
+
+                    Row {
+                        id: lampRow
+                        anchors.centerIn: parent
+                        spacing: 24
+
+                        Repeater {
+                            id: lampRepeater
+                            model: 5
+
+                            WorkspaceIcon {
+                                size: 20
+                                on: index === 2
+                                colors: ThemeDraft.theme?.palette ?? Color.palette
+                                workspaces: ({ icon: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.file ?? "", iconOff: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.fileOff ?? "", offColor: "base04", animation: ThemeDraft.workspaceOptions[ThemeDraft.iconChosen]?.animation })
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 14
+
+                    Repeater {
+                        model: ThemeDraft.workspaceOptions
+
+                        Rectangle {
+                            width: 64
+                            height: 64
+                            radius: 8
+                            color: ThemeDraft.theme?.palette.base01 ?? Color.palette.base01
+                            border.width: index === ThemeDraft.iconChosen ? 2 : 0
+                            border.color: Color.palette.base0D
+
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: modelData.fileOff ? 2 : 6
+                                source: modelData.file
+                                smooth: !modelData.fileOff
+                                fillMode: Image.PreserveAspectFit
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ThemeDraft.iconChosen = index
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        StackLayout {
+            width: parent.width
+            height: 48
+            currentIndex: ThemeDraft.step
+
+            Row {
+                spacing: 16
+
+                FolderButton {
+                    id: folderButton
+                    toolTipContainer: root
+                    onOpened: flag => root.folderOpen(flag)
+                    onPathAdded: path => ThemeDraft.pick(path)
+                }
+
+                AIColorGeneratorButton {
+                    id: generateColors
+                    wallpaperPath: ThemeDraft.imagePath
+                    onPressHeld: Qt.callLater(() => {
+                        const save = Jobs.JobManager.enqueueJob("SaveAIColorFile", [null, "/etc/nixos/nix/themes", ThemeDraft.imagePath], "ai-color-save", result => {
+                            if (result && result.success)
+                                ThemeDraft.savedPath = result.filePath;
+                        }, generateColors.lastJobId);
+                        if (save !== -1)
+                            Jobs.JobManager.enqueueJob("ApplyAIColor", ["", ThemeDraft.imagePath], "ai-color-apply", null, save);
+                    })
+                    toolTipContainer: root
+                }
+
+                Status {
+                    text: ThemeDraft.imagePath ? ThemeDraft.imagePath.split("/").pop() : "Choose an image from your files"
+                }
+            }
+
+            Row {
+                spacing: 16
+
+                Dice {
+                    busy: ThemeDraft.generating
+                    tooltip: "Reroll the palettes"
+                    toolTipContainer: root
+                    onClicked: generateColors.reroll("palette")
+                }
+
+                Status {
+                    text: ThemeDraft.theme ? `${ThemeDraft.theme.name} (${ThemeDraft.theme.variant})` : ThemeDraft.generating ? "Claude is reading the wallpaper..." : "Generate the theme on the Wallpaper step"
+                }
+            }
+
+            Row {
+                spacing: 16
+
+                Dice {
+                    busy: ThemeDraft.searching
+                    tooltip: "Reroll the splash art"
+                    toolTipContainer: root
+                    onClicked: generateColors.reroll("splash")
+                }
+
+                Status {
+                    text: ThemeDraft.searching ? "Finding splash art..." : ThemeDraft.splashPicks.length ? "Pick the art for the splash panel" : ThemeDraft.theme ? "No splash art found; the current one stays" : "Generate the theme first"
+                }
+            }
+
+            Row {
+                spacing: 16
+
+                Dice {
+                    busy: ThemeDraft.stickerSearching || ThemeDraft.pixelDrawing
+                    tooltip: "Reroll the workspace icons"
+                    toolTipContainer: root
+                    onClicked: generateColors.reroll("bar")
+                }
+
+                Status {
+                    text: ThemeDraft.stickerSearching ? "Finding workspace icons..." : ThemeDraft.workspaceOptions.length ? "Pick an icon (lit = active); tap the bar to replay" + (ThemeDraft.pixelDrawing ? ", drawing more..." : "") : ThemeDraft.pixelDrawing ? "Drawing pixel icons..." : ThemeDraft.theme ? "No icon found; the lamp stays" : "Generate the theme first"
+                }
+            }
+
+            Row {
+                spacing: 16
+
+                IconButton {
+                    id: saveJsonButton
+                    iconName: "document-save-as"
+                    iconSize: 26
+                    toolTipContainer: root
+                    iconColor: Color.palette.base04
+                    tooltip: "Save the chosen variant"
+                    disabled: ThemeDraft.theme == null
+
+                    onClicked: Jobs.JobManager.enqueueJob("SaveAIColorFile", [ThemeDraft.theme, "/etc/nixos/nix/themes", ThemeDraft.imagePath], "ai-color-save", result => {
+                        if (result && result.success)
+                            ThemeDraft.savedPath = result.filePath;
+                    })
+                }
+
+                IconButton {
+                    id: applyThemeButton
+                    iconName: "dialog-ok-apply"
+                    iconSize: 26
+                    toolTipContainer: root
+                    iconColor: Color.palette.base0B
+                    tooltip: "Apply the saved theme"
+                    disabled: ThemeDraft.savedPath.length === 0
+                    active: ThemeDraft.savedPath.length > 0
+                    stateEffectType: "glow"
+                    stateActiveColor: Color.palette.base0B
+                    onClicked: Color.applyTheme(ThemeDraft.savedPath.split("/").slice(-2)[0], ThemeDraft.imagePath)
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.parent.width - 120
+                    wrapMode: Text.WordWrap
+                    text: "Live: bar, kitty, neovim, mako, borders, wallpaper. On rebuild: GTK, hyprlock, case RGB."
+                    color: Color.palette.base04
+                    font.family: AppearanceConfig.font.ui
+                    font.pixelSize: AppearanceConfig.font.size.xs
+                }
+            }
+        }
+    }
+}

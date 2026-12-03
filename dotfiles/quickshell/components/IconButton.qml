@@ -11,7 +11,7 @@ Rectangle {
     property string iconText: "⟳"
     property int iconSize: 24
     property int iconWeight: 800
-    property string fontFamily: "JetBrains Mono Nerd Font"
+    property string fontFamily: AppearanceConfig.font.mono
 
     // Important as this could clip your tooltip if not done correctly
     property var toolTipContainer: root
@@ -594,7 +594,7 @@ Rectangle {
             font.pixelSize: Math.round(root.iconSize * 0.75)
             font.weight: Font.Medium
             text: root.text
-            font.family: root.fontFamily
+            font.family: AppearanceConfig.font.ui
 
             Behavior on color {
                 ColorAnimation {
@@ -740,7 +740,7 @@ Rectangle {
             text: root.tooltip
             color: Color.palette.base05  // Primary text, main body content
             font.pixelSize: 11
-            font.family: root.fontFamily
+            font.family: AppearanceConfig.font.ui
             horizontalAlignment: Text.AlignHCenter
         }
 

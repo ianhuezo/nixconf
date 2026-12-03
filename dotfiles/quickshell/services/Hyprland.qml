@@ -41,6 +41,19 @@ Singleton {
             `hyprctl keyword general:col.inactive_border "rgba(${inactiveBorder})"`
         ];
         hyprctlUpdater.running = true;
+
+        lockTheme.setText([
+            `$wallpaper = ${Color.theme.wallpaper || Quickshell.env("HOME") + "/Pictures/frieren.png"}`,
+            `$text = rgba(${stripHash(colorToHex(Color.palette.base05))}cc)`,
+            `$field = rgba(${stripHash(colorToHex(Color.palette.base00))}80)`,
+            `$shadow = rgb(${stripHash(colorToHex(Color.palette.base00))})`
+        ].join("\n") + "\n");
+    }
+
+    FileView {
+        id: lockTheme
+        path: Quickshell.env("HOME") + "/.config/hypr/hyprlock-theme.conf"
+        preload: false
     }
 
     Process {
