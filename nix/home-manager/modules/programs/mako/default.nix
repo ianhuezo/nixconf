@@ -22,7 +22,7 @@ in
       enable = true;
       extraConfig = ''
         default-timeout=10000
-        font=JetBrains Mono Nerd Font
+        font=Geist
         background-color=#${config.colorScheme.palette.base00}80
         border-radius=20
         padding=10,5,10,5

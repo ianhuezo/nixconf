@@ -73,7 +73,7 @@ in
                   text = cmd[update:1000] echo "<b><big> $(date +"%-H:%M:%S") </big></b>"
                   color = $text
                   font_size = 100
-                  font_family = JetBrains Mono Nerd Font
+                  font_family = Maple Mono NF CN
                   position = 0, 90
                   halign = center
                   valign = center
@@ -84,7 +84,7 @@ in
                 text = cmd[update:18000000] echo "<b> $(date +"%A, %-d %B %Y") </b>"
                 color = $text
                 font_size = 36
-                font_family = JetBrains Mono Nerd Font
+                font_family = Geist
 
                 position = 0, -40
                 halign = center
@@ -97,7 +97,7 @@ in
                   text = Greetings, Ian 
                   color = $text
                   font_size = 24
-                  font_family = JetBrains Mono Nerd Font Mono
+                  font_family = Geist
                   position = 0, 30
         	        shadow_passes = 1
         	        shadow_boost = 1.2

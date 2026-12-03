@@ -262,7 +262,7 @@ in
     gtk = {
       enable = true;
       font = {
-        name = "JetBrains Mono Nerd Font";
+        name = "Geist";
         size = 12;
       };
       theme = {

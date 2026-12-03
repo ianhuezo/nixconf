@@ -216,7 +216,13 @@
     noto-fonts-color-emoji
     maple-mono.NF-CN
     nerd-fonts.jetbrains-mono
+    geist-font
   ];
+  fonts.fontconfig.defaultFonts = {
+    sansSerif = [ "Geist" "Noto Sans CJK JP" ];
+    monospace = [ "Maple Mono NF CN" ];
+    emoji = [ "Noto Color Emoji" ];
+  };
 
   # Enable steam
   programs.steam = {

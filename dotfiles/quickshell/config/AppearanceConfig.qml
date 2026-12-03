@@ -36,9 +36,9 @@ Singleton {
 
     property QtObject font: QtObject {
         // Font families - defaults as fallback
-        readonly property string mono: ShellConf.get("appearance", "font_mono", "JetBrains Mono Nerd Font")
-        readonly property string ui: ShellConf.get("appearance", "font_ui", "Inter")
-        readonly property string display: ShellConf.get("appearance", "font_display", "Inter")
+        readonly property string mono: ShellConf.get("appearance", "font_mono", "Maple Mono NF CN")
+        readonly property string ui: ShellConf.get("appearance", "font_ui", "Geist")
+        readonly property string display: ShellConf.get("appearance", "font_display", "Geist")
 
         // Legacy support
         readonly property string family: mono
