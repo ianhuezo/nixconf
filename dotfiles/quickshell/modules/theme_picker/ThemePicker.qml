@@ -118,9 +118,9 @@ Scope {
                     Keys.onLeftPressed: decrementCurrentIndex()
                     Keys.onRightPressed: incrementCurrentIndex()
                     Keys.onPressed: event => {
-                        if (event.key === Qt.Key_K || event.key === Qt.Key_H)
+                        if (event.key === Qt.Key_J)
                             decrementCurrentIndex();
-                        else if (event.key === Qt.Key_J || event.key === Qt.Key_L)
+                        else if (event.key === Qt.Key_K)
                             incrementCurrentIndex();
                     }
                     Keys.onReturnPressed: picker.apply(picker.themes[currentIndex])
