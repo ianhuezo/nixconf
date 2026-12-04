@@ -73,6 +73,7 @@ PanelWindow {
     // Distinct namespace so the compositor can blur the bar without blurring
     // every other quickshell surface.
     WlrLayershell.namespace: "quickshell-bar"
+    WlrLayershell.layer: WlrLayer.Bottom
 
     anchors {
         top: true
