@@ -273,7 +273,7 @@ Item {
         }
 
         ClippingRectangle {
-            width: height * 16 / 9
+            width: ThemeDraft.step === 0 ? height * 16 / 9 : parent.width
             height: 220
             anchors.horizontalCenter: parent.horizontalCenter
             radius: 10
@@ -307,8 +307,7 @@ Item {
 
             Column {
                 visible: ThemeDraft.step === 1 && ThemeDraft.variants.length > 0
-                anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.margins: 10
                 spacing: 6
@@ -317,7 +316,7 @@ Item {
                     model: ThemeDraft.variants
 
                     Rectangle {
-                        width: parent.width
+                        width: variantRow.width + 20
                         height: 30
                         radius: 6
                         color: Qt.rgba(Color.palette.base01.r, Color.palette.base01.g, Color.palette.base01.b, 0.85)
@@ -325,6 +324,7 @@ Item {
                         border.color: Color.palette.base0D
 
                         Row {
+                            id: variantRow
                             anchors.verticalCenter: parent.verticalCenter
                             x: 10
                             spacing: 5
@@ -351,6 +351,7 @@ Item {
 
                             Text {
                                 readonly property real ratio: Color.contrast(modelData.palette.base05, modelData.palette.base00)
+                                width: 34
                                 text: ratio.toFixed(1) + ":1"
                                 color: ratio >= 4.5 ? Color.palette.base0B : Color.palette.base08
                                 font.family: AppearanceConfig.font.ui
