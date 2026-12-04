@@ -79,10 +79,12 @@ Jobs.BaseJob {
                         _setFailed(outcome.message);
                         break;
                     case "success":
+                        const crop = outcome.data.crop?.cx >= 0 && outcome.data.crop.cx <= 1 && outcome.data.crop.cy >= 0 && outcome.data.crop.cy <= 1 ? { cx: outcome.data.crop.cx, cy: outcome.data.crop.cy } : null;
                         _updateProgress(outcome.progress, outcome.message);
                         _setCompleted({
                             success: true,
-                            colorData: outcome.data.variants?.[0] ?? outcome.data,
+                            colorData: Object.assign({}, outcome.data.variants?.[0] ?? outcome.data, crop ? { wallpaperCrop: crop } : {}),
+                            crop: crop,
                             variants: outcome.data.variants ?? [outcome.data],
                             splashQueries: outcome.data.splashQueries ?? [],
                             stickerTags: outcome.data.stickerTags ?? [],

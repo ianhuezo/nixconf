@@ -33,6 +33,8 @@ IconButton {
             ThemeDraft.chosen = 0;
             ThemeDraft.splashQueries = result.splashQueries;
             ThemeDraft.stickerTags = result.stickerTags;
+            if (full && result.crop)
+                ThemeDraft.crop = result.crop;
         });
         if (jobId === -1)
             return;

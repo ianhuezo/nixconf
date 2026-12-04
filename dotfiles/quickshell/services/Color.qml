@@ -13,7 +13,7 @@ Singleton {
     Component.onCompleted: {
         const slug = activeFile.text().match(/\.\/([\w-]+)\/theme\.json/)?.[1] ?? "frieren";
         if (loadTheme(`/etc/nixos/nix/themes/${slug}/theme.json`) && theme.wallpaper)
-            Swww.updateWallpaper(theme.wallpaper, true);
+            Swww.updateWallpaper(theme.wallpaper, true, theme.wallpaperCrop);
     }
 
     function applyTheme(slug, wallpaper) {
@@ -21,7 +21,7 @@ Singleton {
             return false;
         activeFile.setText(activeFile.text().replace(/\.\/[\w-]+\/theme\.json/, `./${slug}/theme.json`));
         if (wallpaper || theme.wallpaper)
-            Swww.updateWallpaper(wallpaper || theme.wallpaper);
+            Swww.updateWallpaper(wallpaper || theme.wallpaper, false, theme.wallpaperCrop);
         return true;
     }
 

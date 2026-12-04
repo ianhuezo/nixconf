@@ -279,21 +279,34 @@ Item {
             radius: 10
             color: Color.palette.base01
 
-            Image {
+            CroppedImage {
+                id: wallpaperPreview
                 readonly property string wallpaper: ThemeDraft.imagePath || Color.theme.wallpaper || ""
                 property string unthumbed: ""
                 readonly property bool missing: unthumbed === wallpaper
                 anchors.fill: parent
                 asynchronous: missing
-                sourceSize: Qt.size(width, height)
-                fillMode: Image.PreserveAspectCrop
-                source: missing ? wallpaper : wallpaper && `${Quickshell.env("HOME")}/.cache/quickshell/theme-thumbs/${Qt.md5(wallpaper).slice(0, 16)}.jpg`
+                crop: (ThemeDraft.imagePath ? ThemeDraft.crop : Color.theme.wallpaperCrop) ?? ({ cx: 0.5, cy: 0.5 })
+                source: missing ? wallpaper : wallpaper && `${Quickshell.env("HOME")}/.cache/quickshell/wallpaper-thumbs/${Qt.md5(wallpaper).slice(0, 16)}.jpg`
                 opacity: ThemeDraft.imagePath ? 1 : 0.35
                 onStatusChanged: if (status === Image.Error && !missing) {
                     const failed = wallpaper;
                     Qt.callLater(() => unthumbed = failed);
                     Quickshell.execDetached([FileConfig.scripts.thumb.replace(/^file:\/\//, ""), failed]);
                 }
+            }
+
+            MouseArea {
+                property point last
+                anchors.fill: parent
+                enabled: !!ThemeDraft.imagePath
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                onPressed: mouse => last = Qt.point(mouse.x, mouse.y)
+                onPositionChanged: mouse => {
+                    ThemeDraft.crop = wallpaperPreview.pan(mouse.x - last.x, mouse.y - last.y);
+                    last = Qt.point(mouse.x, mouse.y);
+                }
+                onReleased: ThemeDraft.save()
             }
 
             Text {

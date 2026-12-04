@@ -6,7 +6,7 @@ import QtQuick
 Singleton {
     id: root
     readonly property string dir: "/tmp/theme-wizard"
-    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath", "splashQueries", "splashPicks", "splashChosen", "stickerTags", "stickerPicks", "pixelPicks", "iconChosen"]
+    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath", "splashQueries", "splashPicks", "splashChosen", "stickerTags", "stickerPicks", "pixelPicks", "iconChosen", "crop"]
     property string imagePath: ""
     property var variants: []
     property var splashQueries: []
@@ -16,6 +16,7 @@ Singleton {
     property var stickerPicks: []
     property var pixelPicks: []
     property int iconChosen: 0
+    property var crop: null
     readonly property var workspaceOptions: stickerPicks.concat(pixelPicks.map(p => ({ name: p.name, animation: p.animation, file: p.files[chosen]?.on ?? p.files[0].on, fileOff: p.files[chosen]?.off ?? p.files[0].off })))
     property int chosen: 0
     property int step: 0
@@ -25,7 +26,7 @@ Singleton {
     property bool stickerSearching: false
     property bool pixelDrawing: false
     property bool restored: false
-    readonly property var theme: variants.length ? Object.assign({}, variants[chosen], splashPicks.length ? { splash: splashPicks[splashChosen] } : {}, workspaceOptions.length ? { workspace: workspaceOptions[iconChosen] } : {}) : null
+    readonly property var theme: variants.length ? Object.assign({}, variants[chosen], splashPicks.length ? { splash: splashPicks[splashChosen] } : {}, workspaceOptions.length ? { workspace: workspaceOptions[iconChosen] } : {}, crop ? { wallpaperCrop: crop } : {}) : null
 
     function pick(path) {
         imagePath = path;
@@ -36,6 +37,7 @@ Singleton {
         stickerPicks = [];
         pixelPicks = [];
         iconChosen = 0;
+        crop = null;
         chosen = 0;
         savedPath = "";
     }
