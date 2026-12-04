@@ -8,13 +8,13 @@ Singleton {
 
     function updateColors() {
         colorsFile.setText(colorMap.map(([key, base]) => `${key} ${Color.palette["base" + base]}`).join("\n") + "\nselection_foreground none\n");
-        reload.running = true;
     }
 
     FileView {
         id: colorsFile
         path: Quickshell.env("HOME") + "/.config/kitty/current-colors.conf"
         preload: false
+        onSaved: reload.running = true
     }
 
     Process {
