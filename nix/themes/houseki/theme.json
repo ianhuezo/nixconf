@@ -1,0 +1,84 @@
+{
+  "author": "AI Assistant",
+  "name": "Houseki Alloy Vivid",
+  "palette": {
+    "base00": "#0f1619",
+    "base01": "#172226",
+    "base02": "#213236",
+    "base03": "#36494c",
+    "base04": "#8fa098",
+    "base05": "#dcd4c2",
+    "base06": "#ebe4d4",
+    "base07": "#f8f2e4",
+    "base08": "#e0604c",
+    "base09": "#e8924a",
+    "base0A": "#f0c070",
+    "base0B": "#84cc7c",
+    "base0C": "#4cc4a4",
+    "base0D": "#22d4e0",
+    "base0E": "#c08ae0",
+    "base0F": "#a87040",
+    "base10": "#0b1113",
+    "base11": "#06090b",
+    "base12": "#f47c68",
+    "base13": "#ffd690",
+    "base14": "#a0e898",
+    "base15": "#6ce0c0",
+    "base16": "#5ceaf4",
+    "base17": "#d6a8f4"
+  },
+  "slug": "houseki",
+  "variant": "dark",
+  "wallpaperCrop": {
+    "cx": 0.5,
+    "cy": 0.26881669207317077
+  },
+  "wallpaper": "/home/ianh/Pictures/houseki.png",
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/houseki/assets/workspace.png",
+    "iconOff": "/etc/nixos/nix/themes/houseki/assets/workspace-off.png",
+    "animation": {
+      "duration": 500,
+      "easing": "inOutSine",
+      "loops": 2,
+      "origin": "center",
+      "scaleX": [
+        [
+          0,
+          1
+        ],
+        [
+          0.5,
+          0.35,
+          "inOutSine"
+        ],
+        [
+          1,
+          1,
+          "inOutSine"
+        ]
+      ],
+      "y": [
+        [
+          0,
+          0
+        ],
+        [
+          0.5,
+          -1.5,
+          "outQuad"
+        ],
+        [
+          1,
+          0,
+          "inQuad"
+        ]
+      ]
+    }
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/houseki/assets/splash.jpg"
+  },
+  "splashSource": "https://yande.re/post/show/983851"
+}

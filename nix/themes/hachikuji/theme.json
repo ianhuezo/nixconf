@@ -1,25 +1,98 @@
 {
-  "slug": "hachikuji-webcore",
-  "name": "Hachikuji Webcore",
   "author": "AI Assistant",
-  "variant": "dark",
-  "wallpaper": "/home/ianh/Pictures/hachikuji.jpg",
+  "name": "Hachikuji Error 404 Vivid",
   "palette": {
-    "base00": "#2A1040",
-    "base01": "#3D1858",
-    "base02": "#5A2878",
-    "base03": "#7A4098",
-    "base04": "#C080C0",
-    "base05": "#E8D0E8",
-    "base06": "#F0E0F0",
-    "base07": "#FCF4FC",
-    "base08": "#F06080",
-    "base09": "#F0A050",
-    "base0A": "#F0D040",
-    "base0B": "#90D060",
-    "base0C": "#50D0D0",
-    "base0D": "#50B8E0",
-    "base0E": "#E050C0",
-    "base0F": "#D080A0"
-  }
+    "base00": "#FDF2FE",
+    "base01": "#F8E2FB",
+    "base02": "#F1CDF6",
+    "base03": "#D8A2E2",
+    "base04": "#8E5598",
+    "base05": "#3A1745",
+    "base06": "#290E33",
+    "base07": "#1A0522",
+    "base08": "#E8061E",
+    "base09": "#E26200",
+    "base0A": "#A87C00",
+    "base0B": "#2F9A00",
+    "base0C": "#0089C7",
+    "base0D": "#D500E6",
+    "base0E": "#1F5EF0",
+    "base0F": "#7A3A2A",
+    "base10": "#F6D6FA",
+    "base11": "#EEBEF5",
+    "base12": "#FF2A45",
+    "base13": "#E5B000",
+    "base14": "#4CC010",
+    "base15": "#00B4F0",
+    "base16": "#EF2BFF",
+    "base17": "#3F80FF"
+  },
+  "slug": "hachikuji",
+  "variant": "light",
+  "wallpaper": "/home/ianh/Pictures/hachikuji.jpg",
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/hachikuji/assets/workspace.png",
+    "iconOff": "/etc/nixos/nix/themes/hachikuji/assets/workspace-off.png",
+    "animation": {
+      "duration": 700,
+      "easing": "inOutSine",
+      "loops": 1,
+      "origin": "bottom",
+      "rotation": [
+        [
+          0,
+          0
+        ],
+        [
+          0.2,
+          -8,
+          "outQuad"
+        ],
+        [
+          0.45,
+          7,
+          "inOutSine"
+        ],
+        [
+          0.7,
+          -4,
+          "inOutSine"
+        ],
+        [
+          0.88,
+          2,
+          "inOutSine"
+        ],
+        [
+          1,
+          0,
+          "outQuad"
+        ]
+      ],
+      "scale": [
+        [
+          0,
+          1
+        ],
+        [
+          0.2,
+          1.08,
+          "outBack"
+        ],
+        [
+          0.6,
+          1.02
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/hachikuji/assets/splash.jpg"
+  },
+  "splashSource": "https://wallhaven.cc/w/6k5pkq"
 }

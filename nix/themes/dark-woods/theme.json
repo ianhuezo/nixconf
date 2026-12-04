@@ -1,0 +1,42 @@
+{
+  "author": "AI Assistant",
+  "name": "Dark Woods Aurora",
+  "palette": {
+    "base00": "#0e1b25",
+    "base01": "#15252f",
+    "base02": "#1e333f",
+    "base03": "#34505c",
+    "base04": "#7e98a0",
+    "base05": "#c3d4d6",
+    "base06": "#dbe6e4",
+    "base07": "#eef4ee",
+    "base08": "#d9707f",
+    "base09": "#e5928a",
+    "base0A": "#dcd3a0",
+    "base0B": "#7fd1a3",
+    "base0C": "#5cbfb4",
+    "base0D": "#5aaed0",
+    "base0E": "#a98bbd",
+    "base0F": "#8f4f64",
+    "base10": "#0a141c",
+    "base11": "#060d13",
+    "base12": "#ec8996",
+    "base13": "#ece4b6",
+    "base14": "#9ae6bb",
+    "base15": "#7bd8cc",
+    "base16": "#7cc6e4",
+    "base17": "#c2a6d3"
+  },
+  "slug": "dark-woods",
+  "variant": "dark",
+  "wallpaper": "/home/ianh/Pictures/dark-woods.png",
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/dark-woods/assets/workspace.png",
+    "iconOff": "/etc/nixos/nix/themes/dark-woods/assets/workspace-off.png"
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/dark-woods/assets/splash.jpg"
+  },
+  "splashSource": "https://www.myphonewallpaper.com/wallpapers/spectacular-aurora-and-forest-reflected-in-the-lake.html"
+}
