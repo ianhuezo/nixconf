@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import qs.config
 
 Singleton {
     id: root
@@ -42,12 +43,17 @@ Singleton {
         ];
         hyprctlUpdater.running = true;
 
-        lockTheme.setText([
-            `$wallpaper = ${Color.theme.wallpaper || Quickshell.env("HOME") + "/Pictures/frieren.png"}`,
-            `$text = rgba(${stripHash(colorToHex(Color.palette.base05))}cc)`,
-            `$field = rgba(${stripHash(colorToHex(Color.palette.base00))}80)`,
-            `$shadow = rgb(${stripHash(colorToHex(Color.palette.base00))})`
-        ].join("\n") + "\n");
+        const screen = Quickshell.screens[0];
+        const crop = Color.theme.wallpaperCrop;
+        lockWallpaper.command = [FileConfig.scripts.wallpaperCrop.replace(/^file:\/\//, ""), Color.theme.wallpaper || Quickshell.env("HOME") + "/Pictures/frieren.png", screen ? (screen.width / screen.height).toFixed(4) : "1.7778"].concat(crop ? [`${crop.cx}`, `${crop.cy}`] : []);
+        lockWallpaper.running = true;
+    }
+
+    Process {
+        id: lockWallpaper
+        stdout: StdioCollector {
+            onStreamFinished: lockTheme.setText([`$wallpaper = ${text.trim()}`, `$text = rgba(${root.stripHash(root.colorToHex(Color.palette.base05))}cc)`, `$field = rgba(${root.stripHash(root.colorToHex(Color.palette.base00))}80)`, `$shadow = rgb(${root.stripHash(root.colorToHex(Color.palette.base00))})`].join("\n") + "\n")
+        }
     }
 
     FileView {
