@@ -273,8 +273,9 @@ Item {
         }
 
         ClippingRectangle {
-            width: parent.width
+            width: height * 16 / 9
             height: 220
+            anchors.horizontalCenter: parent.horizontalCenter
             radius: 10
             color: Color.palette.base01
 
