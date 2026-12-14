@@ -95,6 +95,8 @@ in
 
           # Vesktop rules
           "match:class ^(vesktop)$, center on"
+          "match:class ^(Xdg-desktop-portal-gtk)$, size (monitor_w*0.7) (monitor_h*0.8)"
+          "match:class ^(Xdg-desktop-portal-gtk)$, center on"
 
           # Path of Exile 2 - fullscreen game
           "match:class (steam_app_2694490), tag +poe"
@@ -106,7 +108,7 @@ in
           "match:class ^(exiled-exchange-2)$, tag +apt"
           "match:tag apt, float on"
           "match:tag apt, no_blur on"
-          "match:tag apt, no_focus on"
+          "match:tag apt, no_anim on"
           "match:tag apt, no_shadow on"
           "match:tag apt, decorate off"
           "match:tag apt, pin on"
@@ -153,7 +155,7 @@ in
           "$mod, F, exec, firefox"
           "$mod, K, exec, kitty"
           "$mod, S, exec, spotify"
-          "$mod, D, exec, vesktop --enable-features=UseOzonePlatform --ozone-platform=x11 --uri=%U"
+          "$mod, D, exec, vesktop"
           "$mod SHIFT, L, exec, hyprlock"
           "$mod SHIFT, S, exec, hyprshot -m region --output-folder /tmp/screenshots --filename \"screenshot_$(date +%Y%m%d_%H%M%S).png\""
           # "CTRL, TAB, overview:toggle"
@@ -171,9 +173,6 @@ in
           "CTRL_SHIFT, Return, exec, kitty --directory=$HOME"
           "CTRL_SHIFT, bracketleft, cyclenext, prev"
           "CTRL_SHIFT, bracketright, cyclenext"
-          "SHIFT,Space,pass,class:^(exiled-exchange-2)$"
-          "CTRL ALT, E,pass,class:^(exiled-exchange-2)$"
-          "CTRL ALT,D,pass,class:^(exiled-exchange-2)$"
         ]
         ++ (
           # binds $mod + [shift +] {Q,W,E,R,T,Y,U,I,O} to [move to] workspace {1..9}

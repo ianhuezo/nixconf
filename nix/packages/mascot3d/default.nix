@@ -4,6 +4,9 @@
   cmake,
   fetchurl,
   libGL,
+  pkg-config,
+  shaderc,
+  vulkan-headers,
   qt6,
 }:
 
@@ -30,12 +33,17 @@ stdenv.mkDerivation {
     cp ${cgltf} src/cgltf.h
   '';
 
-  nativeBuildInputs = [ cmake ];
+  nativeBuildInputs = [
+    cmake
+    pkg-config
+  ];
 
   buildInputs = [
     libGL
     qt6.qtbase
     qt6.qtdeclarative
+    shaderc
+    vulkan-headers
   ];
 
   dontWrapQtApps = true;

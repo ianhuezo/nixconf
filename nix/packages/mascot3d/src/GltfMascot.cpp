@@ -1,4 +1,5 @@
 #include "GltfMascot.h"
+#include "MascotNode.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -6,22 +7,14 @@
 #include <QOpenGLExtraFunctions>
 #include <QPointer>
 #include <QQuickWindow>
-#include <QSGSimpleTextureNode>
 #include <QThreadPool>
 #include <QtQuick/qsgtexture_platform.h>
-#include <QtMath>
 
-#include <cmath>
+using mascot::builtinShader;
+using mascot::maxLights;
+using mascot::rgb;
 
 namespace {
-
-constexpr int maxLights = 4;
-
-QByteArray builtinShader(const char *name)
-{
-    QFile file(QStringLiteral(":/mascot3d/shaders/") + QLatin1String(name));
-    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-}
 
 struct GpuPrimitive {
     GLuint vao = 0;
@@ -65,25 +58,15 @@ struct EffectProgram {
     GLint color = -1;
 };
 
-QVector3D rgb(const QColor &c)
-{
-    return QVector3D(c.redF(), c.greenF(), c.blueF());
 }
 
-}
-
-class GltfNode : public QSGSimpleTextureNode, protected QOpenGLExtraFunctions
+class GltfNode : public MascotNode, protected QOpenGLExtraFunctions
 {
 public:
     explicit GltfNode(QQuickWindow *window)
-        : m_window(window)
+        : MascotNode(window)
     {
-        setFlag(UsePreprocess);
         setTextureCoordinatesTransform(MirrorVertically);
-        QImage clear(1, 1, QImage::Format_RGBA8888_Premultiplied);
-        clear.fill(Qt::transparent);
-        m_texture.reset(window->createTextureFromImage(clear, QQuickWindow::TextureHasAlphaChannel));
-        setTexture(m_texture.get());
     }
 
     ~GltfNode() override
@@ -93,29 +76,6 @@ public:
         releaseGeometry();
         releasePrograms();
         releaseTargets();
-    }
-
-    void sync(GltfMascot *mascot)
-    {
-        if (mascot->m_model != m_model) {
-            m_model = mascot->m_model;
-            m_geometry = std::move(mascot->m_geometry);
-            m_dirty = true;
-            if (m_model && !m_geometry)
-                QMetaObject::invokeMethod(mascot, "reload", Qt::QueuedConnection);
-        }
-        if (mascot->m_shaders.revision != m_shaderRevision) {
-            m_shaders = mascot->m_shaders;
-            m_shaderRevision = m_shaders.revision;
-            m_shadersDirty = true;
-        }
-        m_rig = mascot->m_rig;
-        m_settings = mascot->m_settings;
-        m_time = mascot->m_time;
-        const qreal dpr = m_window->effectiveDevicePixelRatio();
-        m_size = QSize(std::max(1, qRound(mascot->width() * dpr)), std::max(1, qRound(mascot->height() * dpr)));
-        setRect(mascot->boundingRect());
-        m_pending = true;
     }
 
     void preprocess() override
@@ -211,106 +171,35 @@ private:
     void draw()
     {
         static const mascot::Rig noRig;
-        const mascot::Rig &rig = m_rig ? *m_rig : noRig;
         const mascot::Settings &s = m_settings;
         const mascot::Model &model = *m_model;
-        const bool animated = rig.clip >= 0 && size_t(rig.clip) < model.animations.size();
-        const mascot::Animation *animation = animated ? &model.animations[size_t(rig.clip)] : nullptr;
-        const mascot::Bounds &bounds = animation && animation->bounds.valid() ? animation->bounds : model.restBounds;
-        if (!bounds.valid())
+        const std::optional<mascot::Frame> frame = mascot::frame(model, m_rig ? *m_rig : noRig, s, m_time, m_size);
+        if (!frame)
             return;
-
-        const float duration = animation ? animation->duration : 0;
-        const float time = duration > 0 ? float(std::fmod(m_time, double(duration))) : 0;
-        const float seconds = float(std::fmod(m_time, 3600.0));
-        const auto clipTime = [&](int index) {
-            const double length = index >= 0 ? double(model.animations[size_t(index)].duration) : 0;
-            return length > 0 ? float(std::fmod(m_time, length)) : 0.0f;
-        };
-        const auto additiveTime = [&](int index) {
-            const double length = index >= 0 ? double(model.animations[size_t(index)].duration) : 0;
-            if (length <= 0)
-                return 0.0f;
-            if (s.additivePosition >= 0)
-                return float(length * std::clamp(s.additivePosition, 0.0, 1.0));
-            return float(std::fmod(m_time, length));
-        };
-        const mascot::PoseLayer layer{rig.clip, time, rig.additive, additiveTime(rig.additive), float(s.additiveWeight)};
-        const mascot::PoseLayer blendLayer{rig.blend, clipTime(rig.blend), rig.blendAdditive, additiveTime(rig.blendAdditive),
-                                           float(s.additiveWeight)};
-        const float blend = rig.blend < 0 ? 0.0f
-            : s.blendRate > 0 ? float(s.blendRange * (0.5 - 0.5 * std::cos(2 * M_PI * s.blendRate * m_time)))
-                              : float(s.blendWeight);
-        const std::vector<QMatrix4x4> world = model.pose(layer, &blendLayer, blend, rig.attachments, rig.blendScale, rig.stabilize);
-
-        QMatrix4x4 scene;
-        scene.rotate(float(s.yaw), 0, 1, 0);
-        scene.translate(-(bounds.min + bounds.max) / 2);
-        float halfWidth = 0, halfHeight = 0, halfDepth = 0;
-        for (int c = 0; c < 8; ++c) {
-            const QVector3D corner(c & 1 ? bounds.max.x() : bounds.min.x(), c & 2 ? bounds.max.y() : bounds.min.y(),
-                                   c & 4 ? bounds.max.z() : bounds.min.z());
-            const QVector3D p = scene.map(corner);
-            halfWidth = std::max(halfWidth, std::abs(p.x()));
-            halfHeight = std::max(halfHeight, std::abs(p.y()));
-            halfDepth = std::max(halfDepth, std::abs(p.z()));
-        }
-        const float aspect = float(m_size.width()) / float(std::max(1, m_size.height()));
-        const float tanHalf = std::tan(qDegreesToRadians(15.0f));
-        const float fill = float(std::max(0.05, s.fill));
-        const float distance = std::max(halfHeight / tanHalf, halfWidth / (tanHalf * aspect)) / fill + halfDepth;
-        QMatrix4x4 viewProjection;
-        viewProjection.perspective(30, aspect, std::max(distance / 100, 1e-4f), distance * 4);
-        viewProjection.translate(0, 0, -distance);
+        const QMatrix4x4 &scene = frame->scene;
+        const std::vector<QMatrix4x4> &world = frame->world;
 
         for (size_t i = 0; i < model.skins.size() && i < m_skinBuffers.size(); ++i) {
-            const mascot::Skin &skin = model.skins[i];
-            m_palette.resize(std::min<size_t>(skin.joints.size(), size_t(m_maxJoints)) * 16);
-            for (size_t j = 0; j * 16 < m_palette.size(); ++j) {
-                const size_t joint = size_t(skin.joints[j]);
-                const QMatrix4x4 m = joint < world.size() ? world[joint] * skin.inverseBinds[j] : QMatrix4x4();
-                std::copy(m.constData(), m.constData() + 16, m_palette.begin() + ptrdiff_t(j * 16));
-            }
+            m_palette.resize(std::min<size_t>(model.skins[i].joints.size(), size_t(m_maxJoints)) * 16);
+            frame->palette(model.skins[i], size_t(m_maxJoints), m_palette.data());
             glBindBuffer(GL_UNIFORM_BUFFER, m_skinBuffers[i]);
             glBufferSubData(GL_UNIFORM_BUFFER, 0, GLsizeiptr(m_palette.size() * sizeof(float)), m_palette.data());
         }
 
-        const auto boneValid = [&](const std::vector<int> &bones, size_t i) {
-            return i < bones.size() && bones[i] >= 0 && size_t(bones[i]) < world.size();
-        };
-        const auto anchor = [&](int bone, const QVector3D &offset) { return scene.map(world[size_t(bone)].map(offset)); };
-        float lightData[maxLights * 4];
-        float lightColorData[maxLights * 3];
-        int lightCount = 0;
-        for (size_t i = 0; i < s.lights.size() && lightCount < maxLights; ++i) {
-            if (!boneValid(rig.lightBones, i))
-                continue;
-            const mascot::Light &light = s.lights[i];
-            const QVector3D p = anchor(rig.lightBones[i], light.offset);
-            const float flicker = 1.0f + float(light.flicker)
-                * (0.667f * std::sin(seconds * 13.1f + float(i)) + 0.333f * std::sin(seconds * 29.7f + 1.3f + float(i)));
-            const QVector3D c = rgb(light.color) * float(light.intensity) * flicker;
-            const float position[4] = {p.x(), p.y(), p.z(), float(light.radius)};
-            const float color[3] = {c.x(), c.y(), c.z()};
-            std::copy(position, position + 4, lightData + lightCount * 4);
-            std::copy(color, color + 3, lightColorData + lightCount * 3);
-            ++lightCount;
-        }
-
         const MaterialProgram &program = m_material;
         glUseProgram(program.id);
-        glUniformMatrix4fv(program.viewProjection, 1, GL_FALSE, viewProjection.constData());
+        glUniformMatrix4fv(program.viewProjection, 1, GL_FALSE, frame->viewProjection.constData());
         glUniform3f(program.light, 0.36f, 0.8f, 0.48f);
         const QVector3D ambient = rgb(s.ambient);
         const QVector3D key = rgb(s.key);
         glUniform3f(program.ambient, ambient.x(), ambient.y(), ambient.z());
         glUniform3f(program.lightColor, key.x(), key.y(), key.z());
-        glUniform1i(program.lightCount, lightCount);
-        if (lightCount > 0) {
-            glUniform4fv(program.lights, lightCount, lightData);
-            glUniform3fv(program.lightColors, lightCount, lightColorData);
+        glUniform1i(program.lightCount, frame->lightCount);
+        if (frame->lightCount > 0) {
+            glUniform4fv(program.lights, frame->lightCount, frame->lights[0]);
+            glUniform3fv(program.lightColors, frame->lightCount, frame->lightColors[0]);
         }
-        glUniform1f(program.time, seconds);
+        glUniform1f(program.time, frame->seconds);
         glUniform1i(program.texture, 0);
         glUniform1i(program.emissiveTexture, 1);
         glEnable(GL_DEPTH_TEST);
@@ -369,18 +258,17 @@ private:
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
         glBindVertexArray(m_emptyVao);
-        for (size_t i = 0; i < s.effects.size() && i < m_effects.size(); ++i) {
-            const EffectProgram &effectProgram = m_effects[i];
-            if (!effectProgram.id || !boneValid(rig.effectBones, i))
+        for (const auto &[i, center] : frame->effects) {
+            if (i >= m_effects.size() || !m_effects[i].id)
                 continue;
+            const EffectProgram &effectProgram = m_effects[i];
             const mascot::Effect &effect = s.effects[i];
-            const QVector3D center = anchor(rig.effectBones[i], effect.offset);
             const QVector3D color = rgb(effect.color);
             glUseProgram(effectProgram.id);
-            glUniformMatrix4fv(effectProgram.viewProjection, 1, GL_FALSE, viewProjection.constData());
+            glUniformMatrix4fv(effectProgram.viewProjection, 1, GL_FALSE, frame->viewProjection.constData());
             glUniform3f(effectProgram.center, center.x(), center.y(), center.z());
             glUniform2f(effectProgram.size, float(effect.width) * 0.5f, float(effect.height));
-            glUniform1f(effectProgram.time, seconds);
+            glUniform1f(effectProgram.time, frame->seconds);
             glUniform3f(effectProgram.color, color.x(), color.y(), color.z());
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
@@ -599,27 +487,13 @@ private:
         m_emptyVao = 0;
     }
 
-    QQuickWindow *m_window;
-    std::unique_ptr<QSGTexture> m_texture;
-    QSize m_size{1, 1};
     QSize m_targetSize;
     GLuint m_msFbo = 0;
     GLuint m_msColor = 0;
     GLuint m_msDepth = 0;
     GLuint m_fbo = 0;
     GLuint m_colorTexture = 0;
-    bool m_pending = false;
     bool m_glReady = false;
-
-    std::shared_ptr<const mascot::Model> m_model;
-    std::shared_ptr<mascot::Geometry> m_geometry;
-    std::shared_ptr<const mascot::Rig> m_rig;
-    mascot::Settings m_settings;
-    mascot::ShaderSources m_shaders;
-    quint64 m_shaderRevision = 0;
-    bool m_shadersDirty = false;
-    bool m_dirty = false;
-    double m_time = 0;
     int m_maxJoints = 256;
 
     std::vector<std::vector<GpuPrimitive>> m_meshes;
@@ -694,12 +568,13 @@ void GltfMascot::refreshShaders()
 
 QSGNode *GltfMascot::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
-    if (width() <= 0 || height() <= 0
-        || window()->rendererInterface()->graphicsApi() != QSGRendererInterface::OpenGL) {
+    const QSGRendererInterface::GraphicsApi api = window()->rendererInterface()->graphicsApi();
+    if (width() <= 0 || height() <= 0 || (api != QSGRendererInterface::OpenGL && api != QSGRendererInterface::Vulkan)) {
         delete old;
         return nullptr;
     }
-    auto *node = old ? static_cast<GltfNode *>(old) : new GltfNode(window());
+    auto *node = old ? static_cast<MascotNode *>(old)
+        : api == QSGRendererInterface::Vulkan ? createVulkanNode(window()) : new GltfNode(window());
     node->sync(this);
     return node;
 }

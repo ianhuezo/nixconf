@@ -142,7 +142,7 @@ providers:
 
     models:
       - id: DeepSeek-V4.1-Flash-1017-EXL3-Spark-TP2
-        name: DeepSeek V4.1 Flash 1017 EXL3 2.75bpw (local, 2x GX10)
+        name: DeepSeek V4.1 Flash 1017 EXL3 2.75bpw vision (local, 2x GX10)
         api: openai-completions
         reasoning: true
         input: [text, image]
@@ -173,7 +173,7 @@ providers:
 
     models:
       - id: DeepSeek-V4.1-Flash-1017-EXL3-Spark-TP2
-        name: DeepSeek V4.1 Flash 1017 EXL3 (subagent budget)
+        name: DeepSeek V4.1 Flash 1017 EXL3 vision (subagent budget)
         api: openai-completions
         reasoning: true
         input: [text, image]

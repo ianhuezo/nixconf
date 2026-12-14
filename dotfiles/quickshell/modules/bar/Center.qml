@@ -2,11 +2,10 @@ import QtQuick
 import QtQuick.Effects
 import qs.config
 import qs.services
-import Quickshell.Widgets
 
-ClippingRectangle {
+Item {
     id: centerSection
-    color: "transparent"
+    clip: true
 
     // Properties
     required property var cavaValues

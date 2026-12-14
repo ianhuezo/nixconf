@@ -16,9 +16,14 @@ Item {
     Image {
         id: image
         property real aspect: 1
+        property bool measured: false
         readonly property real zoom: root.crop ? Math.max(root.crop.zoom ?? 1, root.width / Math.max(1, root.height * aspect)) : 1
-        onStatusChanged: if (status === Image.Ready)
-            Qt.callLater(() => aspect = implicitWidth / Math.max(1, implicitHeight))
+        onSourceChanged: measured = false
+        onStatusChanged: if (status === Image.Ready && !measured)
+            Qt.callLater(() => {
+                measured = true;
+                aspect = implicitWidth / Math.max(1, implicitHeight);
+            })
         sourceSize.height: root.height * zoom
         fillMode: root.crop ? Image.Stretch : Image.PreserveAspectCrop
         height: root.height * zoom

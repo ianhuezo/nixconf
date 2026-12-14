@@ -273,11 +273,12 @@ Item {
         }
 
         ClippingRectangle {
-            width: ThemeDraft.step === 0 ? height * 16 / 9 : parent.width
+            width: parent.width
             height: 220
             anchors.horizontalCenter: parent.horizontalCenter
             radius: 10
             color: Color.palette.base01
+            Component.onCompleted: Qt.callLater(() => contentUnderBorder = true)
 
             CroppedImage {
                 id: wallpaperPreview

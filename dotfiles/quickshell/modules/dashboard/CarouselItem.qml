@@ -136,6 +136,7 @@ Rectangle {
         Image {
             anchors.centerIn: parent
             source: carouselItem.iconLocation
+            asynchronous: true
             anchors.fill: parent
             fillMode: Image.PreserveAspectFit
             antialiasing: true

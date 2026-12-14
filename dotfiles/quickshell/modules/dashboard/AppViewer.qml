@@ -50,25 +50,12 @@ Item {
         }).map(r => r.obj.entry);
     }
     function scrollDown() {
-        let currentIndex = appViewer.userSelectedIndex;
-        let maxIndex = Math.max(0, appViewer.currentResults.length - 1);
-        currentIndex += 1;
-        appViewer.userSelectedIndex = Math.min(currentIndex, maxIndex);
-
-        const currentSelectionHeight = selectionHeight * (userSelectedIndex + 1);
-        if (currentSelectionHeight > flickable.height) {
-            scrollBarVertical.increase();
-        }
+        appViewer.userSelectedIndex = Math.min(appViewer.userSelectedIndex + 1, Math.max(0, appViewer.currentResults.length - 1));
+        listView.positionViewAtIndex(appViewer.userSelectedIndex, ListView.Contain);
     }
     function scrollUp() {
-        let currentIndex = appViewer.userSelectedIndex;
-        currentIndex -= 1;
-        appViewer.userSelectedIndex = Math.max(0, currentIndex);
-        const selectedItemTop = selectionHeight * userSelectedIndex;
-        const visibleTop = flickable.contentY;
-        if (selectedItemTop < visibleTop) {
-            scrollBarVertical.decrease();
-        }
+        appViewer.userSelectedIndex = Math.max(0, appViewer.userSelectedIndex - 1);
+        listView.positionViewAtIndex(appViewer.userSelectedIndex, ListView.Contain);
     }
     function selectApplication() {
         if (appViewer.currentResults.length > 0 && appViewer.userSelectedIndex < appViewer.currentResults.length) {
@@ -151,7 +138,7 @@ Item {
                                     return FileConfig.icons.media;
                                 }
 
-                                layer.enabled: true
+                                layer.enabled: !modelData.icon
                                 layer.effect: MultiEffect {
                                     colorization: !modelData.icon ? 1.0 : 0.0
                                     colorizationColor: !modelData.icon ? Color.palette.base07 : "transparent"
@@ -183,63 +170,48 @@ Item {
                 }
             }
 
-            Flickable {
-                id: flickable
+            ListView {
+                id: listView
                 anchors.fill: parent
                 clip: true
+                model: appViewer.currentResults
+                delegate: appList
                 ScrollBar.vertical: ScrollBar {
-                    id: scrollBarVertical
-                    parent: flickable.parent
-                    anchors.top: flickable.top
-                    anchors.left: flickable.right
-                    anchors.bottom: flickable.bottom
-                    stepSize: {
-                        const totalItems = appViewer.currentResults.length + 1;
-                        return totalItems > 0 ? 1 / totalItems : 0;
-                    }
+                    parent: listView.parent
+                    anchors.top: listView.top
+                    anchors.left: listView.right
+                    anchors.bottom: listView.bottom
                 }
-                contentHeight: (appViewer.selectionHeight * (appViewer.currentResults.length + 1))
-                contentWidth: parent.width
-                Column {
-                    width: parent.width
-                    ListView {
-                        width: parent.width
-                        height: contentHeight  // This might not update properly
-                        interactive: true
-                        model: appViewer.currentResults
-                        delegate: appList
 
-                        // populate: Transition {
-                        //     id: populateTrans
-                        //     SequentialAnimation {
-                        //         // Stagger delay for cascading effect
-                        //         PauseAnimation {
-                        //             duration: (populateTrans.ViewTransition.index - populateTrans.ViewTransition.targetIndexes[0]) * 60
-                        //         }
-                        //
-                        //         ParallelAnimation {
-                        //             // Smooth opacity fade-in
-                        //             NumberAnimation {
-                        //                 property: "opacity"
-                        //                 from: 0
-                        //                 to: 1
-                        //                 duration: 350
-                        //                 easing.type: Easing.InCirc
-                        //             }
-                        //
-                        //             // Gentle horizontal slide (optional)
-                        //             NumberAnimation {
-                        //                 property: "x"
-                        //                 from: 30
-                        //                 to: 0
-                        //                 duration: 300
-                        //                 easing.type: Easing.OutCubic
-                        //             }
-                        //         }
-                        //     }
-                        // }
-                    }
-                }
+                // populate: Transition {
+                //     id: populateTrans
+                //     SequentialAnimation {
+                //         // Stagger delay for cascading effect
+                //         PauseAnimation {
+                //             duration: (populateTrans.ViewTransition.index - populateTrans.ViewTransition.targetIndexes[0]) * 60
+                //         }
+                //
+                //         ParallelAnimation {
+                //             // Smooth opacity fade-in
+                //             NumberAnimation {
+                //                 property: "opacity"
+                //                 from: 0
+                //                 to: 1
+                //                 duration: 350
+                //                 easing.type: Easing.InCirc
+                //             }
+                //
+                //             // Gentle horizontal slide (optional)
+                //             NumberAnimation {
+                //                 property: "x"
+                //                 from: 30
+                //                 to: 0
+                //                 duration: 300
+                //                 easing.type: Easing.OutCubic
+                //             }
+                //         }
+                //     }
+                // }
             }
         }
     }

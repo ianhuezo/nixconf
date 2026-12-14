@@ -51,7 +51,7 @@ Rectangle {
                 Canvas {
                     id: flowCanvas
                     anchors.fill: parent
-                    property real flowOffset: 0
+                    property real flowOffset: (FrameClock.tick >> 1) * 32 / 3000 % 1
                     
                     onPaint: {
                         var ctx = getContext("2d");
@@ -115,14 +115,6 @@ Rectangle {
                         ctx.fill();
                     }
                     
-                    Timer {
-                        interval: 33
-                        running: true
-                        repeat: true
-                        triggeredOnStart: true
-                        onTriggered: flowCanvas.flowOffset = (flowCanvas.flowOffset + interval / 3000) % 1
-                    }
-
                     onFlowOffsetChanged: requestPaint()
                 }
             }

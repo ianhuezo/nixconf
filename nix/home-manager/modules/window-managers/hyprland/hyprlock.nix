@@ -70,10 +70,10 @@ in
               # TIME
               label {
                   monitor =
-                  text = cmd[update:1000] echo "<b><big> $(date +"%-H:%M:%S") </big></b>"
+                  text = cmd[update:1000] echo "<span font_features='tnum'><b><big> $(date +"%-H:%M:%S") </big></b></span>"
                   color = $text
                   font_size = 100
-                  font_family = Maple Mono NF CN
+                  font_family = Geist
                   position = 0, 90
                   halign = center
                   valign = center

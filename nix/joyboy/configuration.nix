@@ -20,6 +20,7 @@
     ../gaming/proton-ge.nix
     ../gaming/dwproton.nix
     ../gaming/proton-wineland.nix
+    ../gaming/dualsense-idle.nix
     ../hardware/dualsense-edge.nix
   ];
 
@@ -203,7 +204,7 @@
     powerManagement.finegrained = false;
     open = false;
     nvidiaSettings = true;
-    package = config.boot.kernelPackages.nvidiaPackages.beta;
+    package = config.boot.kernelPackages.nvidiaPackages.latest;
   };
 
   fonts.packages = with pkgs; [
@@ -358,6 +359,12 @@
       "nix-command"
       "flakes"
     ];
+    cores = 8;
+    max-jobs = 2;
+  };
+  systemd.services.nix-daemon.serviceConfig = {
+    MemoryHigh = "18G";
+    MemoryMax = "22G";
   };
 
   # Define a user account. Don't forget to set a password with ‘passwd’.

@@ -40,7 +40,7 @@ protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
 
 private:
-    friend class GltfNode;
+    friend class MascotNode;
 
     Q_INVOKABLE void reload();
     void resolveRig();

@@ -104,7 +104,7 @@ Relative paths in `source` resolve against the mascot's folder. `~/` and absolut
 
 ## Shaders
 
-Shader files live in the mascot's folder (e.g. `mascots/<name>/shaders/`), are referenced relative to it, and are GLSL ES 3.00. You only write a `main()`; the plugin prepends `#version`, precision and every declaration below. They reload as soon as you save. If one fails to compile, the error goes to quickshell's log with line numbers from your file, and the mascot falls back to the built-in look (or skips the effect).
+Shader files live in the mascot's folder (e.g. `mascots/<name>/shaders/`), are referenced relative to it, and are GLSL ES 3.00. The same file works on both of quickshell's renderers: OpenGL compiles it as is, and on Vulkan (`QSG_RHI_BACKEND=vulkan` in `shell.qml`) the plugin compiles it to SPIR-V with shaderc. You only write a `main()`; the plugin prepends `#version`, precision and every declaration below. They reload as soon as you save. If one fails to compile, the error goes to quickshell's log with line numbers from your file, and the mascot falls back to the built-in look (or skips the effect).
 
 **Material shaders** (`"shader"`) run for every pixel of the model. Available:
 

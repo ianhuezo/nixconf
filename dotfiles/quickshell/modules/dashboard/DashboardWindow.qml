@@ -218,6 +218,7 @@ PanelWindow {
                 bottomLeftRadius: mainDrawArea.radius
                 Loader {
                     id: appLoader
+                    asynchronous: true
                     anchors.fill: parent
                     sourceComponent: root.selectedApp.loaderComponent
                 }

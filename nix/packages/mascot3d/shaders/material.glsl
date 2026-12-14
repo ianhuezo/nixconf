@@ -1,4 +1,12 @@
 precision mediump float;
+#ifdef VULKAN
+layout(location = 0) in vec3 vNormal;
+layout(location = 1) in vec2 vUv;
+layout(location = 2) in vec3 vPosition;
+layout(set = 2, binding = 0) uniform sampler2D uTexture;
+layout(set = 2, binding = 1) uniform sampler2D uEmissiveTexture;
+layout(location = 0) out vec4 fragColor;
+#else
 in vec3 vNormal;
 in vec2 vUv;
 in vec3 vPosition;
@@ -19,6 +27,7 @@ uniform vec4 uLights[MAX_LIGHTS];
 uniform vec3 uLightColors[MAX_LIGHTS];
 uniform float uTime;
 out vec4 fragColor;
+#endif
 
 vec4 baseColor()
 {

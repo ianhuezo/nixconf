@@ -63,18 +63,22 @@
       inherit (inputs.nix-colors.lib-contrib { inherit pkgs; }) gtkThemeFromScheme;
     in
     {
-      legacyPackages.${system}.gtkThemes = lib.mapAttrs (
-        name: _:
-        let
-          theme = builtins.fromJSON (builtins.readFile ./nix/themes/${name}/theme.json);
-        in
-        gtkThemeFromScheme {
-          scheme = {
-            inherit (theme) slug;
-            palette = builtins.mapAttrs (_: builtins.replaceStrings [ "#" ] [ "" ]) theme.palette;
-          };
-        }
-      ) (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./nix/themes));
+      legacyPackages.${system} = {
+        gtkThemes = lib.mapAttrs (
+          name: _:
+          let
+            theme = builtins.fromJSON (builtins.readFile ./nix/themes/${name}/theme.json);
+          in
+          gtkThemeFromScheme {
+            scheme = {
+              inherit (theme) slug;
+              palette = builtins.mapAttrs (_: builtins.replaceStrings [ "#" ] [ "" ]) theme.palette;
+            };
+          }
+        ) (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./nix/themes));
+        mascot3d = inputs.self.nixosConfigurations.joyboy.pkgs.callPackage ./nix/packages/mascot3d { };
+        qs-shader-swap = inputs.self.nixosConfigurations.joyboy.pkgs.callPackage ./nix/packages/qs-shader-swap { };
+      };
       nixosConfigurations = {
         "joyboy" = lib.nixosSystem {
           inherit system;

@@ -111,11 +111,13 @@ Item {
         // Traveling glow, stepped at ~30fps instead of every vsync (240Hz on
         // the primary monitor), and paused entirely while the glow is faded
         // out. Same 144 deg/s sweep as the old always-running animation.
-        Timer {
-            interval: 33
-            running: root.borderOpacity > 0
-            repeat: true
-            onTriggered: borderGlow.phase = (borderGlow.phase + 360 * interval / 2500) % 360
+        Connections {
+            target: FrameClock
+            enabled: root.borderOpacity > 0
+            function onTickChanged() {
+                if (FrameClock.tick % 2 === 0)
+                    borderGlow.phase = (borderGlow.phase + 360 * 32 / 2500) % 360;
+            }
         }
     }
 

@@ -19,12 +19,12 @@ in
         general = {
           ignore_dbus_inhibit = false;
           after_sleep_cmd = "hyprctl dispatch dpms on";
-          lock_cmd = "hyprlock";
+          lock_cmd = "pidof hyprlock || hyprlock";
         };
         listener = [
           {
             timeout = 900; # 15 minutes
-            on-timeout = "hyprlock";
+            on-timeout = "pidof hyprlock || hyprlock";
           }
           {
             timeout = 1200; # 20 minutes

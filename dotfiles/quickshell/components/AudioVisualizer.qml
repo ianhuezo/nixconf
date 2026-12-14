@@ -383,6 +383,33 @@ Item {
 
             readonly property int count: root.cavaValues.length
             readonly property real slotWidth: count > 0 ? Math.max(1, Math.min(root.barWidth, (width - (count - 1) * root.barSpacing) / count)) : root.barWidth
+            property var heights: []
+            property var from: []
+            property var to: []
+            property real started: 0
+            property bool easing: false
+
+            Connections {
+                target: root
+                function onCavaValuesChanged() {
+                    const max = root.mirrored ? bars.height / 2 : bars.height;
+                    bars.from = root.cavaValues.map((_, i) => bars.heights[i] ?? 2);
+                    bars.to = root.cavaValues.map(v => Math.min(max, Math.max(2, (v || 0) * root.sensitivity)));
+                    bars.started = Date.now();
+                    bars.easing = bars.to.some((v, i) => v !== bars.from[i]);
+                }
+            }
+
+            Connections {
+                target: FrameClock
+                enabled: bars.easing
+                function onTickChanged() {
+                    const t = Math.min(1, (Date.now() - bars.started) / 100);
+                    const k = 1 - (1 - t) * (1 - t);
+                    bars.heights = bars.to.map((v, i) => bars.from[i] + (v - bars.from[i]) * k);
+                    bars.easing = t < 1;
+                }
+            }
 
             Row {
                 id: topRow
@@ -395,7 +422,7 @@ Item {
                     delegate: Rectangle {
                         required property int index
                         width: bars.slotWidth
-                        height: Math.min(root.mirrored ? bars.height / 2 : bars.height, Math.max(2, (root.cavaValues[index] || 0) * root.sensitivity))
+                        height: bars.heights[index] ?? 2
                         color: root.visualizerColor
                         radius: root.barRadius
                         topLeftRadius: root.barRadius
@@ -403,13 +430,6 @@ Item {
                         bottomLeftRadius: root.mirrored ? 0 : root.barRadius
                         bottomRightRadius: root.mirrored ? 0 : root.barRadius
                         anchors.bottom: parent.bottom
-
-                        Behavior on height {
-                            NumberAnimation {
-                                duration: 100
-                                easing.type: Easing.OutQuad
-                            }
-                        }
                     }
                 }
             }
@@ -426,7 +446,7 @@ Item {
                     delegate: Rectangle {
                         required property int index
                         width: bars.slotWidth
-                        height: Math.min(bars.height / 2, Math.max(2, (root.cavaValues[index] || 0) * root.sensitivity))
+                        height: bars.heights[index] ?? 2
                         color: root.visualizerColor
                         radius: root.barRadius
                         topLeftRadius: root.mirrored ? 0 : root.barRadius
@@ -434,13 +454,6 @@ Item {
                         bottomLeftRadius: root.barRadius
                         bottomRightRadius: root.barRadius
                         anchors.top: parent.top
-
-                        Behavior on height {
-                            NumberAnimation {
-                                duration: 100
-                                easing.type: Easing.OutQuad
-                            }
-                        }
                     }
                 }
             }

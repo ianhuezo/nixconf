@@ -18,8 +18,11 @@ qt_add_qml_module(mascot3d
         src/GltfMascot.h
         src/GltfModel.cpp
         src/GltfModel.h
+        src/MascotNode.cpp
+        src/MascotNode.h
         src/Settings.cpp
         src/Settings.h
+        src/VulkanNode.cpp
         src/cgltf.cpp
 )
 
@@ -31,10 +34,14 @@ qt_add_resources(mascot3d "mascot3d_shaders"
         shaders/material.frag
         shaders/material.glsl
         shaders/skin.vert
+        shaders/vulkan.glsl
 )
 
 target_include_directories(mascot3d PRIVATE src)
-target_link_libraries(mascot3d PRIVATE Qt6::Quick)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SHADERC REQUIRED IMPORTED_TARGET shaderc)
+
+target_link_libraries(mascot3d PRIVATE Qt6::Quick PkgConfig::SHADERC)
 
 install(TARGETS mascot3d LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/qt-6/qml/Mascot3D)
 install(FILES

@@ -1,0 +1,75 @@
+{
+  "author": "AI Assistant",
+  "name": "Mami Labyrinth Vivid",
+  "palette": {
+    "base00": "#180f16",
+    "base01": "#23171f",
+    "base02": "#32222d",
+    "base03": "#4b3844",
+    "base04": "#a08a98",
+    "base05": "#dccad6",
+    "base06": "#ecdde6",
+    "base07": "#f8eef4",
+    "base08": "#f02a20",
+    "base09": "#ff7a10",
+    "base0A": "#ffbc2a",
+    "base0B": "#8ed42a",
+    "base0C": "#c08aee",
+    "base0D": "#ff3f9c",
+    "base0E": "#6a6cff",
+    "base0F": "#c4681e",
+    "base10": "#110a0f",
+    "base11": "#0a0509",
+    "base12": "#ff5848",
+    "base13": "#ffd458",
+    "base14": "#aef050",
+    "base15": "#d8acff",
+    "base16": "#ff70b8",
+    "base17": "#9294ff"
+  },
+  "slug": "madoka_magica",
+  "variant": "dark",
+  "wallpaper": "/home/ianh/Pictures/madoka_magica.jpg",
+  "workspaces": {
+    "offColor": "base04",
+    "icon": "/etc/nixos/nix/themes/madoka_magica/assets/workspace.png",
+    "animation": {
+      "duration": 700,
+      "easing": "inOutSine",
+      "loops": 1,
+      "origin": "center",
+      "rotation": [
+        [
+          0,
+          0
+        ],
+        [
+          0.5,
+          4
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "scale": [
+        [
+          0,
+          1
+        ],
+        [
+          0.5,
+          1.12
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  "assets": {
+    "splashArt": "/etc/nixos/nix/themes/madoka_magica/assets/splash.jpg"
+  },
+  "splashSource": "https://safebooru.org/index.php?page=post&s=view&id=577848"
+}
