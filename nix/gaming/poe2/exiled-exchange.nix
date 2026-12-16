@@ -17,8 +17,8 @@ let
   src = fetchFromGitHub {
     owner = "ianhuezo";
     repo = "Exiled-Exchange-2";
-    rev = "bc665c2dac2612fc81ac7179ff45f3c81779de52";
-    hash = "sha256-GEn/HKUsDw1uE+5xyOjGO0fH0/Nvpgv9fa62TOcPECE=";
+    rev = "aecc50c7cdb8f4a2fb5088023c92888103b822ef";
+    hash = "sha256-TSgGBlTJ+5VEqwrwr1VQrOpXekU4hB53g0xW3m5te3o=";
   };
   renderer = buildNpmPackage {
     pname = "exiled-exchange-2-renderer";
