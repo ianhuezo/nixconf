@@ -13,12 +13,12 @@
   libxt,
 }:
 let
-  version = "0.16.5";
+  version = "1.0.101";
   src = fetchFromGitHub {
     owner = "ianhuezo";
     repo = "Exiled-Exchange-2";
-    rev = "c6ab9896b61f741ef8a36f63d8b781ca99735149";
-    hash = "sha256-m9CTt39Wcf8R37f3dMMWgYzrrYNN0UgTno7hB3gGi3s=";
+    rev = "719a0ef1ba021c7202af46de3b7e0ecd652b8ce5";
+    hash = "sha256-HiMghZfzlCHrGvYjZ3hdjsDhg1jD5ometNKfNzihBGg=";
   };
   renderer = buildNpmPackage {
     pname = "exiled-exchange-2-renderer";
@@ -44,7 +44,7 @@ buildNpmPackage {
   inherit version src;
   sourceRoot = "${src.name}/main";
   nodejs = nodejs_24;
-  npmDepsHash = "sha256-zJf7eJQc9CuQ2t0dc3gxJ4kVCzna1ExQzphFIK5y8LY=";
+  npmDepsHash = "sha256-HjkoQf/Lci93N3DfIWC2QGJ3BSnUQrzvpXvOwGK4BFk=";
   npmFlags = [ "--ignore-scripts" ];
   env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
   nativeBuildInputs = [
