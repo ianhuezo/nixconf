@@ -1,0 +1,167 @@
+--- a/crates/loader/src/lib.rs
++++ b/crates/loader/src/lib.rs
+@@ -122,15 +122,6 @@
+    }
+    #[cfg(target_os = "linux")]
+    linux::name_timezone();
+-   if env::var_os("SUNBIRD_GATE_ONLY").is_some() {
+-      let gate_only = || phoenix_runtime_desktop::open_gate_only(&home());
+-      match panic::catch_unwind(AssertUnwindSafe(gate_only)) {
+-         Ok(Ok(())) => log::info!("SUNBIRD_GATE_ONLY: only the access gate is open"),
+-         Ok(Err(err)) => log::error!("phoenix could not open the access gate: {err}"),
+-         Err(_) => log::error!("phoenix panicked while opening the access gate"),
+-      }
+-      return;
+-   }
+    let started = std::time::Instant::now();
+    match panic::catch_unwind(AssertUnwindSafe(|| {
+       phoenix_runtime_desktop::prepare(&home())
+--- a/crates/runtime-desktop/src/gpui.rs
++++ b/crates/runtime-desktop/src/gpui.rs
+@@ -671,7 +671,6 @@
+    /// The catalog's Hide Installed tick box, with what a press sets.
+    SetCatalogInstalled(Installed),
+    OpenPlugin(String),
+-   ToggleStaff,
+    ToggleDeveloperMode,
+    SetStartupSetting(fn(&mut crate::config::LauncherConfig, bool)),
+    /// The Prerelease Channel switch, which `channel_gate` may hold back.
+@@ -771,7 +770,6 @@
+          return;
+       };
+       match action {
+-         Action::ToggleStaff => phoenix_runtime::set_staff_enabled(on),
+          Action::ToggleDeveloperMode => {
+             if on {
+                general::confirm_developer_mode();
+--- a/crates/runtime-desktop/src/gpui/general.rs
++++ b/crates/runtime-desktop/src/gpui/general.rs
+@@ -49,24 +49,12 @@
+    root
+ }
+ 
+-/// Discord's staff switches, Sunbird's developer mode, and the runtime
+-/// controls.
++/// Sunbird's developer mode and runtime controls.
+ fn developer_card(b: &Builder) -> RawDiv {
+    let mut dev_card = b.card(12.0, 16.0, 8.0, 0.20);
+    dev_card = b.push_div(
+       dev_card,
+       b.switch_row(
+-         "sunbird-staff-unlock",
+-         "Staff Unlock",
+-         Some("Unlock Discord staff-only settings, experiments, and internal developer menus."),
+-         phoenix_runtime::staff_enabled(),
+-         Action::ToggleStaff,
+-      ),
+-   );
+-   dev_card = b.push_div(dev_card, b.divider());
+-   dev_card = b.push_div(
+-      dev_card,
+-      b.switch_row(
+          "sunbird-developer-mode",
+          "Developer Mode",
+          Some(
+--- a/crates/runtime-desktop/src/lib.rs
++++ b/crates/runtime-desktop/src/lib.rs
+@@ -505,17 +505,6 @@
+    let ix = located::LazyIndex::new(&image);
+    located::prefetch(&ix);
+    discord_version::read_date(&ix);
+-   critical("access_gate", open_access_gate(&image, &ix));
+-   open_gate_extras(&image, &ix);
+-   match config::read(home) {
+-      Some(config) if config.patch_build_expiry => {
+-         feature("build_expiry", || remove_build_expiry(&image, &ix));
+-      },
+-      Some(_) => {},
+-      None => log::warn!(
+-         "launcher.conf exists but cannot be read, leaving build expiry as shipped"
+-      ),
+-   }
+    settings::install(&image, &ix);
+    critical(
+       "gpui",
+@@ -530,7 +519,6 @@
+    );
+    #[cfg(windows)]
+    feature("restart", || restart::install(&image));
+-   feature("staff", || staff::prepare(&ix));
+    #[cfg(windows)]
+    modal::install_redraw(&ix);
+    #[cfg(any(x86_desktop, target_os = "macos"))]
+@@ -677,27 +665,6 @@
+    Ok(())
+ }
+ 
+-/// Opens the access gate for testing Discord without the plugin runtime.
+-pub fn open_gate_only(home: &Path) -> Result<(), Error> {
+-   phoenix_runtime::set_platform(&Desktop);
+-   let image = phoenix_runtime::target()?;
+-   let ix = located::LazyIndex::new(&image);
+-   let _ = open_access_gate(&image, &ix);
+-   open_gate_extras(&image, &ix);
+-   match config::read(home) {
+-      Some(config) if config.patch_build_expiry => {
+-         remove_build_expiry(&image, &ix);
+-      },
+-      Some(_) => {},
+-      None => log::warn!(
+-         "launcher.conf exists but cannot be read, leaving build expiry as shipped"
+-      ),
+-   }
+-   #[cfg(windows)]
+-   restart::install(&image);
+-   Ok(())
+-}
+-
+ /// Starts phoenix inside Desktop Phoenix, on what [`prepare`] hooked.
+ pub fn start(home: PathBuf, bundled: Vec<Plugin>) -> Result<Started, Error> {
+    safe_mode::begin(&home);
+--- a/crates/runtime-desktop/src/located.rs
++++ b/crates/runtime-desktop/src/located.rs
+@@ -504,12 +504,9 @@
+ /// Runs the slowest locators this build has no saved result for on every
+ /// core, before any hook changes the code they read, so their call sites find
+ /// them saved. Run serially they took most of a 3.3 s cold start on Linux.
+-/// The ones reading only the image follow the access gate, which builds the
+-/// index, so they run while it builds.
+ #[expect(clippy::too_many_lines, reason = "one line per prefetched locator")]
+ pub fn prefetch(ix: &LazyIndex<'_>) {
+    let locators: &[&dyn Prefetch] = &[
+-      &ACCESS_GATE,
+       #[cfg(any(x86_desktop, arm64_desktop))]
+       &COMPOSER_INPUT,
+       &TEXT_FIELDS,
+@@ -539,7 +536,6 @@
+       #[cfg(target_os = "linux")]
+       &X11_FRAME,
+       &SUBMENU,
+-      &BUILD_EXPIRY,
+       &MANA_THEME,
+       &MARK_READ,
+       &VOICE_CONTROLS,
+--- a/crates/runtime/src/gateway.rs
++++ b/crates/runtime/src/gateway.rs
+@@ -878,9 +878,6 @@
+       .expect("slots point here only after GATEWAY is set");
+    // SAFETY: the host passes a live event for the duration of the call.
+    let event = unsafe { &*event };
+-   if let Some(platform) = crate::platform() {
+-      platform.gateway(store);
+-   }
+    // SAFETY: name is a borrowed string that outlives the call.
+    let name = unsafe { text(event.name) };
+    // SAFETY: data is a borrowed string that outlives the call.
+--- a/crates/runtime/src/js/mod.rs
++++ b/crates/runtime/src/js/mod.rs
+@@ -1228,9 +1228,6 @@
+    };
+    crate::STAFF.store(choices.staff, std::sync::atomic::Ordering::Release);
+    crate::set_remote_shell_flag(choices.remote_shell);
+-   if let Some(platform) = crate::platform() {
+-      platform.staff(&state.image);
+-   }
+ 
+    let mut plugins = bundled
+       .into_iter()

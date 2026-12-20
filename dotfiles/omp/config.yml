@@ -1,6 +1,3 @@
-providers:
-  webSearchOrder:
-    []
 modelRoles:
   task: dgx-spark-glm-worker/glm-5.3-flash
   smol: dgx-spark-glm-worker/glm-5.3-flash:low
@@ -13,12 +10,11 @@ symbolPreset: nerd
 theme:
   dark: titanium
   light: titanium
-setupVersion: 2
+setupVersion: 3
 task:
   agentAdvisor:
     designer: "off"
-  disabledAgents:
-    []
+  disabledAgents: []
   maxConcurrency: 5
   maxRecursionDepth: 1
   enableEffort: true
@@ -27,4 +23,7 @@ task:
   softRequestBudgetNotice: true
 defaultThinkingLevel: auto
 codexResets:
-  autoRedeem: "no"
+  autoRedeem5h: no
+  autoRedeemWeekly: no
+dev:
+  autoqaConsent: denied

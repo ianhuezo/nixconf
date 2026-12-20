@@ -1,0 +1,410 @@
+diff --git a/crates/runtime-desktop/src/builtins.rs b/crates/runtime-desktop/src/builtins.rs
+index d31f9177..35c0d6f8 100644
+--- a/crates/runtime-desktop/src/builtins.rs
++++ b/crates/runtime-desktop/src/builtins.rs
+@@ -79,6 +79,7 @@ const WORD: usize = size_of::<usize>();
+ type CollectFn = unsafe extern "C" fn(*mut u8, *mut usize) -> *mut u8;
+ type ConvertFn = unsafe extern "C" fn(*mut u8, Word, *const u8, Word, Word) -> *mut u8;
+ type LookupFn = unsafe extern "C" fn(*mut u8, Word, Word, *const u8, usize, Word, Word) -> *mut u8;
++type FilteredFn = unsafe extern "C" fn(*mut u8, Word, Word, *const u8, usize, Word, Word, Word, Word) -> *mut u8;
+ type SubmitFn = unsafe extern "C" fn(*mut u8, Word, u64, *const u8, usize, Word) -> *mut u8;
+ type ExecuteFn =
+    unsafe extern "C" fn(*mut u8, Word, Word, *const u8, usize, Word, *mut u8) -> *mut u8;
+@@ -145,6 +146,7 @@ static IDS_FIT: AtomicU8 = AtomicU8::new(UNSURE);
+ 
+ static COLLECT: OnceLock<CollectFn> = OnceLock::new();
+ static MATCHER: OnceLock<LookupFn> = OnceLock::new();
++static FILTERED: OnceLock<FilteredFn> = OnceLock::new();
+ static BY_ID: OnceLock<LookupFn> = OnceLock::new();
+ static SUBMIT: OnceLock<SubmitFn> = OnceLock::new();
+ static EXECUTE: OnceLock<ExecuteFn> = OnceLock::new();
+@@ -524,7 +526,11 @@ unsafe fn hook_runs(
+    let hooked = unsafe {
+       [
+          hook!(image, code.collect => collect, &COLLECT),
+-         hook!(image, code.matcher => matcher, &MATCHER),
++         if code.filters {
++            hook!(image, code.matcher => filtered, &FILTERED)
++         } else {
++            hook!(image, code.matcher => matcher, &MATCHER)
++         },
+          hook!(image, code.by_id => by_id, &BY_ID),
+          hook!(image, submit => submit_detour, &SUBMIT),
+          hook!(image, run.execute => execute, &EXECUTE),
+@@ -1367,7 +1373,33 @@ unsafe extern "C" fn matcher(
+    intl: Word,
+    intl_vtable: Word,
+ ) -> *mut u8 {
+-   let orig = orig(&MATCHER);
++   // SAFETY: the matcher borrows the arguments for this call only.
++   unsafe {
++      if plugin_match(out, state, text, len, intl, intl_vtable) {
++         out
++      } else {
++         orig(&MATCHER)(out, state, channel, text, len, intl, intl_vtable)
++      }
++   }
++}
++
++unsafe extern "C" fn filtered(
++   out: *mut u8, state: Word, channel: Word, text: *const u8, len: usize,
++   filter: Word, flag: Word, intl: Word, intl_vtable: Word,
++) -> *mut u8 {
++   // SAFETY: the nine-word matcher passes its final two words to convert.
++   unsafe {
++      if plugin_match(out, state, text, len, intl, intl_vtable) {
++         out
++      } else {
++         orig(&FILTERED)(out, state, channel, text, len, filter, flag, intl, intl_vtable)
++      }
++   }
++}
++
++unsafe fn plugin_match(
++   out: *mut u8, state: Word, text: *const u8, len: usize, intl: Word, intl_vtable: Word,
++) -> bool {
+    // SAFETY: the composer's text, `len` bytes.
+    let typed = unsafe { text_at(text, len) };
+    let found = std::panic::catch_unwind(|| {
+@@ -1389,8 +1421,7 @@ unsafe extern "C" fn matcher(
+       Some((located, entry, command, rest, section))
+    });
+    let Ok(Some((located, entry, command, rest, section))) = found else {
+-      // SAFETY: forwards the matcher's arguments.
+-      return unsafe { orig(out, state, channel, text, len, intl, intl_vtable) };
++      return false;
+    };
+    let tail = located.code.command_size;
+    // SAFETY: `out` holds a whole match: the command, the section's `String`
+@@ -1404,7 +1435,7 @@ unsafe extern "C" fn matcher(
+       write_word(out, tail + 4 * WORD, rest.as_ptr() as usize);
+       write_word(out, tail + 5 * WORD, rest.len());
+    }
+-   out
++   true
+ }
+ 
+ /// What is typed for option `name`: Discord writes `name:value` pills, so the
+@@ -2480,6 +2511,7 @@ mod tests {
+          convert:      callee,
+          make:         callee,
+          matcher:      callee,
++         filters:      false,
+          by_id:        callee,
+          command_size: 0x238,
+          id_at:        0x190,
+diff --git a/crates/runtime-desktop/src/completions.rs b/crates/runtime-desktop/src/completions.rs
+index d95a0ced..976f261e 100644
+--- a/crates/runtime-desktop/src/completions.rs
++++ b/crates/runtime-desktop/src/completions.rs
+@@ -47,6 +47,10 @@ type BuildFn = unsafe extern "C" fn(
+    Word,
+ ) -> *mut u8;
+ 
++type ExtendedFn = unsafe extern "C" fn(
++   *mut u8, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word,
++) -> *mut u8;
++
+ /// Discord's emoji search keeps its first 20 matches (gbd95647), and plugin
+ /// rows stop at as many.
+ const MAX_ROWS: usize = 20;
+@@ -83,6 +87,7 @@ struct Registration {
+ 
+ static FOUND: OnceLock<Autocomplete> = OnceLock::new();
+ static BUILD: OnceLock<BuildFn> = OnceLock::new();
++static EXTENDED: OnceLock<ExtendedFn> = OnceLock::new();
+ static ROWS: RwLock<Vec<Registration>> = RwLock::new(Vec::new());
+ static ACTIVE: AtomicBool = AtomicBool::new(false);
+ 
+@@ -100,11 +105,19 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
+       },
+    };
+    let target = found.build;
++   let extended = found.extended;
+    let _ = FOUND.set(found);
+-   // SAFETY: the x64 locator verifies the first argument is the return slot and
+-   // exactly twelve integer words include it. The native C ABI forwards the
+-   // Win64 shadow space and eight stack arguments, or the six SysV stack
+-   // arguments, before inspecting out.
++   if extended {
++      // SAFETY: the locator verified the return copy and fourteen SysV words.
++      if let Some(orig) = unsafe {
++         crate::hook::<ExtendedFn>(image, target, build_extended as *const () as usize, "autocomplete: hook failed")
++      } {
++         let _ = EXTENDED.set(orig);
++         log::info!("autocomplete: hooked {target:#x}");
++      }
++      return;
++   }
++   // SAFETY: the original x64 builder takes twelve words including its return slot.
+    let Some(orig) = (unsafe {
+       crate::hook::<BuildFn>(
+          image,
+@@ -121,7 +134,7 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
+ 
+ pub fn added(completions: WasmCompletions) -> Result<(), UiRefusal> {
+    let (alloc, dealloc) = crate::discord::host_allocator();
+-   if BUILD.get().is_none() || alloc.is_none() || dealloc.is_none() {
++   if (BUILD.get().is_none() && EXTENDED.get().is_none()) || alloc.is_none() || dealloc.is_none() {
+       return Err(UiRefusal::NotFoundInThisBuild);
+    }
+    let rows: Vec<_> = completions
+@@ -186,6 +199,22 @@ unsafe extern "C" fn build(
+    let original = *BUILD.wait();
+    // SAFETY: forwards Discord's arguments to the original builder.
+    let ret = unsafe { original(out, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11) };
++   // SAFETY: the builder just initialized the state in `out`.
++   unsafe { built(out, ret) }
++}
++
++unsafe extern "C" fn build_extended(
++   out: *mut u8, a1: Word, a2: Word, a3: Word, a4: Word, a5: Word, a6: Word,
++   a7: Word, a8: Word, a9: Word, a10: Word, a11: Word, a12: Word, a13: Word,
++) -> *mut u8 {
++   // SAFETY: forward every word to the matching builder, then inspect its state.
++   unsafe {
++      let ret = EXTENDED.wait()(out, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13);
++      built(out, ret)
++   }
++}
++
++unsafe fn built(out: *mut u8, ret: *mut u8) -> *mut u8 {
+    if ACTIVE.load(Ordering::Acquire)
+       && !out.is_null()
+       && let Some(found) = FOUND.get()
+diff --git a/crates/runtime-desktop/src/elements/layout.rs b/crates/runtime-desktop/src/elements/layout.rs
+index 82d71870..9ec103b1 100644
+--- a/crates/runtime-desktop/src/elements/layout.rs
++++ b/crates/runtime-desktop/src/elements/layout.rs
+@@ -115,7 +115,10 @@ unsafe fn request_layout(call: Call) -> usize {
+    }
+    // SAFETY: the style the engine is handed, `&mut Style`, and the number of
+    // children.
+-   guard("styling a layout node", || unsafe { style_node(call.x[1], call.int(3, 2)) });
++   if let Some(found) = FOUND.get() {
++      let style = found.nodes.style_arg;
++      guard("styling a layout node", || unsafe { style_node(call.x[style], call.int(style + 2, 2)) });
++   }
+    // SAFETY: the caller's call.
+    unsafe { NODE.pass(&call) }
+ }
+@@ -1150,6 +1153,8 @@
+       let passed = Call {
+          x: [1, 2, 3, 4, 5, 6, 7, 8],
++         #[cfg(not(all(windows, target_arch = "x86_64")))]
++         x8: 17,
+          d: std::array::from_fn(|at| f64::from(9 + u8::try_from(at).unwrap_or(0))),
+       };
+       FRAMES.set(vec![Frame::default()]);
+       for hook in [&DIV, &NODE, &SVG].into_iter().chain(&HOOKS) {
+diff --git a/crates/runtime-desktop/src/elements/mod.rs b/crates/runtime-desktop/src/elements/mod.rs
+index e42c9830..ce0e3eb4 100644
+--- a/crates/runtime-desktop/src/elements/mod.rs
++++ b/crates/runtime-desktop/src/elements/mod.rs
+@@ -30,6 +30,7 @@ macro_rules! hook {
+          x5: usize,
+          x6: usize,
+          x7: usize,
++         x8: usize,
+          d0: f64,
+          d1: f64,
+          d2: f64,
+@@ -41,6 +42,7 @@ macro_rules! hook {
+       ) -> usize {
+          let call = $crate::elements::Call {
+             x: [x0, x1, x2, x3, x4, x5, x6, x7],
++            x8,
+             d: [d0, d1, d2, d3, d4, d5, d6, d7],
+          };
+          // SAFETY: Discord's own call of the hooked function.
+@@ -702,6 +704,7 @@ type PassFn = unsafe extern "C-unwind" fn(
+    usize,
+    usize,
+    usize,
++   usize,
+    f64,
+    f64,
+    f64,
+@@ -726,6 +729,9 @@ const FLOATS: usize = if cfg!(all(windows, target_arch = "x86_64")) { 4 } else {
+ #[repr(C)]
+ struct Call {
+    x: [usize; 8],
++   // The tagged SVG painter takes a ninth word after the color.
++   #[cfg(not(all(windows, target_arch = "x86_64")))]
++   x8: usize,
+    d: [f64; FLOATS],
+ }
+ 
+@@ -757,10 +763,11 @@ impl Call {
+       {
+          let Self {
+             x: [x0, x1, x2, x3, x4, x5, x6, x7],
++            x8,
+             d: [d0, d1, d2, d3, d4, d5, d6, d7],
+          } = *self;
+          // SAFETY: forwarded from the caller.
+-         unsafe { target(x0, x1, x2, x3, x4, x5, x6, x7, d0, d1, d2, d3, d4, d5, d6, d7) }
++         unsafe { target(x0, x1, x2, x3, x4, x5, x6, x7, x8, d0, d1, d2, d3, d4, d5, d6, d7) }
+       }
+    }
+ }
+@@ -976,6 +983,8 @@ mod tests {
+       let hook = hook!("panics", panics);
+       let call = Call {
+          x: [0; 8],
++         #[cfg(not(all(windows, target_arch = "x86_64")))]
++         x8: 0,
+          d: [0.0; super::FLOATS],
+       };
+       // SAFETY: the detour reads nothing.
+diff --git a/crates/runtime-desktop/src/favorite_media.rs b/crates/runtime-desktop/src/favorite_media.rs
+index b94b2a5a..3afb0d93 100644
+--- a/crates/runtime-desktop/src/favorite_media.rs
++++ b/crates/runtime-desktop/src/favorite_media.rs
+@@ -80,6 +80,9 @@ type RenderFn = unsafe extern "C" fn(
+    u8,
+    usize,
+ ) -> usize;
++type ExtendedRenderFn = unsafe extern "C" fn(
++   usize, usize, *const u8, f32, f32, f32, usize, u8, u8, u8, u8, u8, u8, usize, usize, u8, u8, usize,
++) -> usize;
+ /// `(builder, clickable, captures)`, the captures holding the `MediaItem`
+ /// second.
+ type ClickFn = unsafe extern "C" fn(usize, u8, *const usize) -> usize;
+@@ -110,11 +113,12 @@ static ACCESSORY: OnceLock<AccessoryFn> = OnceLock::new();
+ static ANIMATED: OnceLock<AnimatedFn> = OnceLock::new();
+ static EXTENSION: OnceLock<ExtensionFn> = OnceLock::new();
+ static RENDER: OnceLock<RenderFn> = OnceLock::new();
++static EXTENDED_RENDER: OnceLock<ExtendedRenderFn> = OnceLock::new();
+ static CLICK: OnceLock<ClickFn> = OnceLock::new();
+ static CLICK_POINTER: OnceLock<ClickPointerFn> = OnceLock::new();
+ static VIDEO_RENDER: OnceLock<VideoRenderFn> = OnceLock::new();
+ static FINISH: OnceLock<FinishFn> = OnceLock::new();
+-static COVER: OnceLock<CoverFn> = OnceLock::new();
++static COVER: [OnceLock<CoverFn>; 2] = [const { OnceLock::new() }; 2];
+ static FOUND: OnceLock<FavoriteMedia> = OnceLock::new();
+ static ENABLED: AtomicBool = AtomicBool::new(false);
+ /// Set once a star layer fails past the support checks, so the leaked Div and
+@@ -163,9 +167,16 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
+    let _ = FOUND.set(found);
+    // Installation runs before Discord starts its threads, and each locator
+    // checks the ABI its detour below takes.
+-   // SAFETY: the renderer reads exactly seventeen arguments, three of them
+-   // floats, a byte flag in the thirteenth, and the MediaItem animation.
+-   if let Some(orig) = unsafe {
++   if found.extra_flag {
++      // SAFETY: the extended SysV renderer has fifteen integer words plus
++      // the three dimensions, with the context last and playback unchanged.
++      if let Some(orig) = unsafe {
++         crate::hook_sret(image, found.render, render_extended as *const () as usize, "favorite media render")
++      } {
++         let _ = EXTENDED_RENDER.set(orig);
++      }
++   // SAFETY: the original renderer has seventeen arguments including the three floats.
++   } else if let Some(orig) = unsafe {
+       crate::hook_sret(
+          image,
+          found.render,
+@@ -299,17 +310,15 @@ fn install_poster(image: &Image<'static>, found: &FavoriteMedia) {
+       log::warn!("favorite poster: not located on this build, posters get no star");
+       return;
+    };
+-   // SAFETY: the locator checked this call returns the cover it takes first,
+-   // with at most two more integer arguments, which the detour passes on.
+-   if let Some(orig) = unsafe {
+-      crate::hook_call(
+-         image,
+-         poster.cover,
+-         cover as *const () as usize,
+-         "favorite poster",
+-      )
+-   } {
+-      let _ = COVER.set(orig);
++   let detours = [cover::<0> as *const (), cover::<1> as *const ()];
++   for (slot, site) in std::iter::once(poster.cover).chain(poster.other_cover).enumerate() {
++      // SAFETY: each site returns the cover it takes first, with at most
++      // two more integer arguments. Each detour keeps its own original.
++      if let Some(orig) = unsafe {
++         crate::hook_call(image, site, detours[slot] as usize, "favorite poster")
++      } {
++         let _ = COVER[slot].set(orig);
++      }
+    }
+ }
+ 
+@@ -317,7 +326,7 @@ pub fn ready() -> bool {
+    ORIGINAL.get().is_some()
+       && (ANIMATED.get().is_some() || EXTENSION.get().is_some())
+       && ACCESSORY.get().is_some()
+-      && RENDER.get().is_some()
++      && (RENDER.get().is_some() || EXTENDED_RENDER.get().is_some())
+       && (CLICK.get().is_some() || CLICK_POINTER.get().is_some())
+       && gpui::allocator().is_some()
+ }
+@@ -722,6 +731,29 @@ extern "C" fn render(
+    a15: usize,
+    a16: u8,
+    context: usize,
++) -> usize {
++   with_media(index, item, width, height, context, play, |play| {
++      // SAFETY: forwards the original renderer's arguments.
++      unsafe { RENDER.wait()(message, index, item, width, height, scale, a7, a8, a9, a10, a11,
++         a12, play, a14, a15, a16, context) }
++   })
++}
++
++extern "C" fn render_extended(
++   message: usize, index: usize, item: *const u8, width: f32, height: f32, scale: f32,
++   a7: usize, a8: u8, a9: u8, a10: u8, a11: u8, a12: u8, play: u8, a14: usize,
++   a15: usize, a16: u8, extra: u8, context: usize,
++) -> usize {
++   with_media(index, item, width, height, context, play, |play| {
++      // SAFETY: forwards the extended renderer's arguments, including both trailing flags.
++      unsafe { EXTENDED_RENDER.wait()(message, index, item, width, height, scale, a7, a8, a9,
++         a10, a11, a12, play, a14, a15, a16, extra, context) }
++   })
++}
++
++fn with_media(
++   index: usize, item: *const u8, width: f32, height: f32, context: usize, play: u8,
++   draw: impl FnOnce(u8) -> usize,
+ ) -> usize {
+    let play = if play == 0
+       && !item.is_null()
+@@ -732,22 +764,9 @@ extern "C" fn render(
+    } else {
+       play
+    };
+-   let media = Media {
+-      id: index,
+-      item,
+-      context: context as *const u8,
+-      width,
+-      height,
+-   };
++   let media = Media { id: index, item, context: context as *const u8, width, height };
+    let outer = RENDERING_MEDIA.replace(Some(media));
+-   // SAFETY: forwards Discord's arguments, with playback requested only for a
+-   // still image whose animation is its own URL.
+-   let result = unsafe {
+-      RENDER.wait()(
+-         message, index, item, width, height, scale, a7, a8, a9, a10, a11, a12, play, a14, a15,
+-         a16, context,
+-      )
+-   };
++   let result = draw(play);
+    RENDERING_MEDIA.set(outer);
+    result
+ }
+@@ -1001,9 +1020,9 @@ impl Star {
+    }
+ }
+ 
+-extern "C" fn cover(node: usize, a: usize, b: usize) -> usize {
++extern "C" fn cover<const SLOT: usize>(node: usize, a: usize, b: usize) -> usize {
+    // SAFETY: forwards Discord's arguments unchanged.
+-   let node = unsafe { COVER.wait()(node, a, b) };
++   let node = unsafe { COVER[SLOT].wait()(node, a, b) };
+    if !ENABLED.load(Ordering::Acquire) || !gpui::located() {
+       return node;
+    }

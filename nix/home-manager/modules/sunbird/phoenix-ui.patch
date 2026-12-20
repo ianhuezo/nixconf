@@ -1,0 +1,1366 @@
+diff --git a/crates/sigs/src/index/mod.rs b/crates/sigs/src/index/mod.rs
+index 91fdc01f..b5a5a5fa 100644
+--- a/crates/sigs/src/index/mod.rs
++++ b/crates/sigs/src/index/mod.rs
+@@ -117,6 +117,8 @@ pub struct Index<'img> {
+    tables:    OnceLock<Tables>,
+    strs:      OnceLock<Cow<'static, [StrSlot]>>,
+    registry:  OnceLock<Found<GatewayRegistry>>,
++   #[cfg(desktop_locators)]
++   pub(crate) settings: crate::locate::SettingsChecks,
+ }
+ 
+ impl<'img> Index<'img> {
+@@ -291,6 +293,8 @@ impl<'img> Index<'img> {
+          tables: OnceLock::new(),
+          strs: OnceLock::new(),
+          registry: OnceLock::new(),
++         #[cfg(desktop_locators)]
++         settings: Default::default(),
+       };
+       index.add_leaves();
+       index
+@@ -660,6 +664,8 @@ impl<'img> Index<'img> {
+          tables: OnceLock::new(),
+          strs: OnceLock::new(),
+          registry: OnceLock::new(),
++         #[cfg(desktop_locators)]
++         settings: Default::default(),
+       };
+       drop(index.tables.set(Tables {
+          calls: Refs(Cow::Borrowed(calls)),
+diff --git a/crates/sigs/src/locate.rs b/crates/sigs/src/locate.rs
+index 8b533024..b8f43f36 100644
+--- a/crates/sigs/src/locate.rs
++++ b/crates/sigs/src/locate.rs
+@@ -552,6 +552,36 @@ pub struct Locator {
+    pub run:      for<'ix> fn(&'ix Index<'ix>) -> Found<String>,
+ }
+ 
++/// Shared prerequisites of the parallel settings checks, scoped to one image.
++/// Section feeds title, rows and changed; rows feeds group, changed feeds select.
++/// Cache misses too, so a missing section is diagnosed once per build.
++#[cfg(desktop_locators)]
++#[derive(Default)]
++pub(crate) struct SettingsChecks {
++   section: std::sync::OnceLock<Found<settings::Section>>,
++   rows:    std::sync::OnceLock<Found<settings::SidebarRows>>,
++   changed: std::sync::OnceLock<Found<usize>>,
++}
++
++#[cfg(desktop_locators)]
++impl Index<'_> {
++   fn checked_section(&self) -> Found<settings::Section> {
++      self.settings.section.get_or_init(|| settings::settings_section(self)).clone()
++   }
++
++   fn checked_rows(&self) -> Found<settings::SidebarRows> {
++      self.settings.rows.get_or_init(|| {
++         settings::settings_sidebar_rows(self, self.checked_section()?.page_offset)
++      }).clone()
++   }
++
++   fn checked_changed(&self) -> Found<usize> {
++      self.settings.changed.get_or_init(|| {
++         settings::settings_page_changed(self, self.checked_section()?.page_offset)
++      }).clone()
++   }
++}
++
+ #[cfg(desktop_locators)]
+ const fn redraw_desktop(ix: &Index<'_>) -> bool {
+    use crate::index::Isa;
+@@ -1387,7 +1417,7 @@ pub const LOCATORS: &[Locator] = &[
+       name:     "settings section",
+       families: DESKTOP,
+       run:      |ix| {
+-         settings::settings_section(ix)
++         ix.checked_section()
+             .map(|section| {
+                format!("{:#x} (page +{:#x}, {:?})", section.func, section.page_offset, section.args)
+             })
+@@ -1398,8 +1428,7 @@ pub const LOCATORS: &[Locator] = &[
+       name:     "settings sidebar rows",
+       families: DESKTOP,
+       run:      |ix| {
+-         let section = settings::settings_section(ix)?;
+-         let rows = settings::settings_sidebar_rows(ix, section.page_offset)?;
++         let rows = ix.checked_rows()?;
+          Ok(format!(
+             "{rows:x?}, hooks {}, {}, {}",
+             hookable(ix, rows.sidebar)?,
+@@ -1424,8 +1453,7 @@ pub const LOCATORS: &[Locator] = &[
+       name:     "settings sidebar group",
+       families: DESKTOP,
+       run:      |ix| {
+-         let section = settings::settings_section(ix)?;
+-         let rows = settings::settings_sidebar_rows(ix, section.page_offset)?;
++         let rows = ix.checked_rows()?;
+          settings::settings_sidebar_group(ix, &rows).map(|group| format!("{group:x?}"))
+       },
+    },
+@@ -1434,8 +1462,7 @@ pub const LOCATORS: &[Locator] = &[
+       name:     "settings title",
+       families: DESKTOP,
+       run:      |ix| {
+-         let section = settings::settings_section(ix)?;
+-         let title = settings::settings_title(ix, section.page_offset)?;
++         let title = settings::settings_title(ix, ix.checked_section()?.page_offset)?;
+          Ok(format!(
+             "name {:#x}, translate {:#x}, header {}, call {:#x}, {} arg {}",
+             title.name,
+@@ -1451,19 +1478,15 @@ pub const LOCATORS: &[Locator] = &[
+    Locator {
+       name:     "settings page changed",
+       families: DESKTOP,
+-      run:      |ix| {
+-         settings::settings_section(ix)
+-            .and_then(|section| settings::settings_page_changed(ix, section.page_offset))
+-            .and_then(|func| hookable(ix, func))
+-      },
++      run:      |ix| hookable(ix, ix.checked_changed()?),
+    },
+    #[cfg(desktop_locators)]
+    Locator {
+       name:     "settings page select",
+       families: DESKTOP,
+       run:      |ix| {
+-         let section = settings::settings_section(ix)?;
+-         let changed = settings::settings_page_changed(ix, section.page_offset)?;
++         let section = ix.checked_section()?;
++         let changed = ix.checked_changed()?;
+          let pages = settings::settings_page_select(ix, section.page_offset, changed)?;
+          Ok(format!(
+             "setter {:#x}, select {}",
+@@ -3678,7 +3701,11 @@ fn stack_arity_where(
+ /// stack is read by an SSE instruction, which [`stack_arity`] leaves out.
+ #[cfg(desktop_locators)]
+ pub(crate) fn passes_on(ix: &Index<'_>, func: &Func<'_>) -> Found<()> {
+-   const PASSED: usize = 8;
++   passes_words(ix, func, 8)
++}
++
++#[cfg(desktop_locators)]
++fn passes_words(ix: &Index<'_>, func: &Func<'_>, words: usize) -> Found<()> {
+    let mut floats = None::<usize>;
+    if matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
+       crate::index::flow::walk(ix.isa, &framed_steps(func), |_, step, vals| {
+@@ -3696,7 +3723,7 @@ pub(crate) fn passes_on(ix: &Index<'_>, func: &Func<'_>) -> Found<()> {
+       });
+    }
+    match stack_arity(ix, func).max(floats) {
+-      Some(arity) if arity > PASSED => {
++      Some(arity) if arity > words => {
+          Err(format!(
+             "{func:?} takes {arity} arguments, more than a hook passes on"
+          ))
+diff --git a/crates/sigs/src/locate/autocomplete.rs b/crates/sigs/src/locate/autocomplete.rs
+index efd0cb5e..036774e3 100644
+--- a/crates/sigs/src/locate/autocomplete.rs
++++ b/crates/sigs/src/locate/autocomplete.rs
+@@ -43,6 +43,8 @@ const STRING: usize = 3 * size_of::<u64>();
+ #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+ pub struct Autocomplete {
+    pub build:      usize,
++   /// SysV 101989 passes two additional opaque words at the end.
++   pub extended:   bool,
+    pub state_size: usize,
+    pub none:       u32,
+    pub trigger:    usize,
+@@ -98,15 +100,16 @@ fn copies_returned(ix: &Index<'_>, steps: &[Step], at: usize) -> bool {
+          .any(|step| step.op == Op::Move { dst: ret, src: slot })
+ }
+ 
+-/// Both x64 builders take twelve integer-class words, including the return
+-/// slot. The original slot is saved in the prologue and receives the final
+-/// state copy.
++/// The first integer word is the return slot saved in the prologue and
++/// receiving the final state copy.
+ pub fn autocomplete(ix: &Index<'_>) -> Found<Autocomplete> {
+    let func = builder(ix)?;
+    let build = func.start;
+-   if crate::locate::stack_arity(ix, &func) != Some(12) {
+-      return Err("autocomplete builder argument count changed".into());
+-   }
++   let extended = match (ix.isa, crate::locate::stack_arity(ix, &func)) {
++      (_, Some(12)) => false,
++      (crate::index::Isa::X86_64 { win64: false }, Some(14)) => true,
++      _ => return Err("autocomplete builder argument count changed".into()),
++   };
+    let first = ix.isa.arg(0).ok_or("no return slot")?;
+    let steps = seeded_steps(ix, func.flat_steps(), &[(first, 0)]);
+    let regs = regs_of(ix, &steps);
+@@ -181,6 +184,7 @@ pub fn autocomplete(ix: &Index<'_>) -> Found<Autocomplete> {
+    let (label, insert, absent) = labelled_drop(ix, &steps, build, item_size)?;
+    Ok(Autocomplete {
+       build,
++      extended,
+       state_size,
+       none: u32::try_from(none).map_err(|e| e.to_string())?,
+       trigger,
+diff --git a/crates/sigs/src/locate/channel.rs b/crates/sigs/src/locate/channel.rs
+index cf985068..0143ecec 100644
+--- a/crates/sigs/src/locate/channel.rs
++++ b/crates/sigs/src/locate/channel.rs
+@@ -597,7 +597,13 @@ pub struct ChannelToolbar {
+ /// takes the id, sets its click handler, and appends it to the toolbar it
+ /// returns with the last call before its first return past the build.
+ pub fn channel_toolbar(ix: &Index<'_>) -> Found<ChannelToolbar> {
+-   let (load, members_id) = exact_load(ix, TOOLBAR_MEMBERS_ID)?;
++   // 101989 also loads the id for lookups and as a prefix of "tb-members-host".
++   // Only the toolbar passes it to the builder and installs a click handler.
++   let loads = ix.text(TOOLBAR_MEMBERS_ID).into_iter().flat_map(|at| ix.loads_of(at..at + 1));
++   crate::locate::one_decoded("members toolbar", loads, |(load, id)| toolbar_at(ix, load, id))
++}
++
++fn toolbar_at(ix: &Index<'_>, load: usize, members_id: usize) -> Found<ChannelToolbar> {
+    let toolbar = ix
+       .function(load)
+       .ok_or_else(|| format!("the members button id load at {load:#x} is in no function"))?;
+diff --git a/crates/sigs/src/locate/chat.rs b/crates/sigs/src/locate/chat.rs
+index e53d1c8a..17c658ce 100644
+--- a/crates/sigs/src/locate/chat.rs
++++ b/crates/sigs/src/locate/chat.rs
+@@ -236,11 +236,50 @@ fn item_id(ix: &Index<'_>, builder: &Func<'_>, at: usize) -> Option<Vec<u8>> {
+          }
+          match regs[index][usize::from(action)] {
+             Val::Imm(number) => action_id(ix, callee, usize::try_from(number).ok()?),
++            _ if index == ctor + 2 => {
++               let number = action_case(ix, &steps, at, &path[ctor + 1], action)?;
++               action_id(ix, callee, number)
++            },
+             _ => None,
+          }
+       })
+ }
+ 
++/// 101989 switches on a borrowed action's tag and passes that same pointer
++/// to the id function in a shared tail. Recover the case from the incoming
++/// jump-table edges, not the instruction physically preceding the tail.
++/// Only accept a unique, straight-line predecessor of the constructor.
++fn action_case(ix: &Index<'_>, steps: &[Step], at: usize, pass: &Step, arg: u8) -> Option<usize> {
++   if !matches!(ix.isa, Isa::X86_64 { win64: false }) {
++      return None;
++   }
++   let Op::Move { dst, src } = pass.op else { return None };
++   if dst != arg { return None; }
++   let (table, branch) = steps.iter().take(24).enumerate().find_map(|(i, s)| {
++      let Op::Addr { reg, target } = s.op else { return None };
++      let Op::LoadIndexed { base, index, scale: 4, .. } = steps.get(i + 1)?.op else { return None };
++      let Op::Load { reg: tag, base: action, size: 1, offset: 0 } = steps.get(i.checked_sub(1)?)?.op else { return None };
++      (base == reg && index == tag && steps[..i].iter().any(|s| {
++         s.op == Op::Move { dst: src, src: action }
++      })).then_some((target, i + 3))
++   })?;
++   let mut case = None;
++   for number in 0..256 {
++      let offset = i32::from_le_bytes(ix.image.read(table + 4 * number, 4)?.try_into().ok()?);
++      let Some(target) = table.checked_add_signed(offset as isize) else { break };
++      let Ok(start) = steps.binary_search_by_key(&target, |s| s.at) else { break };
++      if start > branch && start <= at && at - start <= 24
++         && steps[start..at].iter().all(|s| {
++            !matches!(s.op, Op::Jump(_) | Op::Branch(_) | Op::Ret) && s.writes & (1 << src) == 0
++         })
++         && case.replace(number).is_some()
++      {
++         return None;
++      }
++   }
++   case
++}
++
+ /// What `func`, an action's id function, returns for action `number`: the
+ /// `&'static str` the case its jump table picks returns. x86 tables hold each
+ /// case's offset from the table as an `i32`.
+diff --git a/crates/sigs/src/locate/commands.rs b/crates/sigs/src/locate/commands.rs
+index 59739d54..13adc39b 100644
+--- a/crates/sigs/src/locate/commands.rs
++++ b/crates/sigs/src/locate/commands.rs
+@@ -319,6 +319,8 @@ pub struct BuiltinCode {
+    /// Option<Matched>`, `Matched` being the command, the section's `String`,
+    /// a flag byte, then the `&str` after the name.
+    pub matcher:      Callee,
++   /// Two extra filter arguments precede the internationalization pair.
++   pub filters:      bool,
+    /// `by_id(out, state, channel, id, len, intl, intl_vtable) ->
+    /// Option<Command>` for a `-{kind}` id.
+    pub by_id:        Callee,
+@@ -351,6 +353,8 @@ pub fn builtin_code(ix: &Index<'_>, table: &BuiltinTable) -> Found<BuiltinCode>
+       .filter(|func| func.start != listing.start && func.calls().contains(&convert.start))
+       .one("built-in command matcher")?;
+    let command_size = matched_layout(&matcher.flat_steps())?;
++   let filters = matches!(ix.isa, crate::index::Isa::X86_64 { win64: false })
++      && reached_arity(ix, &matcher) == Some(9);
+    let matcher = Callee::of(ix, &matcher);
+    let id_at = id_field(ix, matcher, command_size)?;
+    let by_id = ix
+@@ -362,7 +366,7 @@ pub fn builtin_code(ix: &Index<'_>, table: &BuiltinTable) -> Found<BuiltinCode>
+    for (func, most, what) in [
+       (collect.start, 2, "collect"),
+       (make.start, 5, "convert"),
+-      (matcher.func, 7, "matcher"),
++      (matcher.func, if filters { 9 } else { 7 }, "matcher"),
+       (by_id.start, 7, "lookup by id"),
+    ] {
+       at_most(ix, func, most, what)?;
+@@ -372,6 +376,7 @@ pub fn builtin_code(ix: &Index<'_>, table: &BuiltinTable) -> Found<BuiltinCode>
+       convert: Callee::of(ix, &convert),
+       make: Callee::of(ix, &make),
+       matcher,
++      filters,
+       by_id: Callee::of(ix, &by_id),
+       command_size,
+       id_at,
+diff --git a/crates/sigs/src/locate/elements.rs b/crates/sigs/src/locate/elements.rs
+index 6f858528..48d50abe 100644
+--- a/crates/sigs/src/locate/elements.rs
++++ b/crates/sigs/src/locate/elements.rs
+@@ -39,7 +39,6 @@ use crate::{
+       stack_arg,
+       svg::SvgBuilders,
+    },
+-   one,
+    only,
+ };
+ 
+@@ -682,6 +681,8 @@ pub struct NodeLayout {
+    /// style. `rem_size` and `scale_factor` ride in the first two float
+    /// registers.
+    pub request: usize,
++   /// The style's integer argument index. Newer engines take a cache key first.
++   pub style_arg: usize,
+    pub style:   NodeStyle,
+ }
+ 
+@@ -721,11 +722,7 @@ pub fn node_layout(ix: &Index<'_>) -> Found<NodeLayout> {
+       .iter()
+       .map(|func| func.start)
+       .collect::<Vec<_>>();
+-   let request = one("TaffyLayoutEngine::request_layout", &found)?;
+-   passes_on(ix, &ix.func(request)?)?;
+-   let to_taffy = ix.func(request)?.call(0)?;
+    let style = node_style(ix)?;
+-   let read = reads(ix, &to_taffy);
+    let fields = [
+       style.display,
+       style.position,
+@@ -737,14 +734,36 @@ pub fn node_layout(ix: &Index<'_>) -> Found<NodeLayout> {
+       style.min_size[0],
+       style.max_size[0],
+    ];
+-   for field in fields {
+-      if !read.contains(&field) {
+-         return Err(format!("{to_taffy:?} reads no Style field at {field:#x}"));
++   one_decoded("TaffyLayoutEngine::request_layout", found, |request| {
++      let func = ix.func(request)?;
++      passes_on(ix, &func)?;
++      let read = reads(ix, &func.call(0)?);
++      if fields.iter().all(|field| read.contains(field)) {
++         return Ok(NodeLayout { request, style_arg: 1, style });
+       }
+-   }
+-   Ok(NodeLayout {
+-      request,
+-      style,
++      // The cached engine takes (engine, key, style, children, count).
++      // The style conversion is inline, including byte comparisons and
++      // vector reads the integer op decoder leaves as Other.
++      if matches!(ix.isa, crate::index::Isa::X86_64 { win64: false })
++         && kept(ix, &func, 4, HEAD)
++      {
++         use super::favorite_media::flow::{Abi, Body};
++         let body = Body::new(ix, Abi::of(ix.isa)?, func).ok_or("undecodable layout")?;
++         let mut seen = [false; 9];
++         for (insn, aliases) in body.code.iter().zip(body.aliases(ix, 2)) {
++            if let Some((base, offset, _)) = super::memory_operand(insn)
++               && aliases.is_some_and(|mask| mask & (1 << base) != 0)
++               && let Ok(field) = usize::try_from(offset)
++               && let Some(i) = fields.iter().position(|&f| f == field)
++            {
++               seen[i] = true;
++            }
++         }
++         if seen.iter().all(|&v| v) {
++            return Ok(NodeLayout { request, style_arg: 2, style });
++         }
++      }
++      Err(format!("no verified Style conversion at {request:#x}"))
+    })
+ }
+ 
+diff --git a/crates/sigs/src/locate/favorite_media.rs b/crates/sigs/src/locate/favorite_media.rs
+index 3843622f..1b769f6f 100644
+--- a/crates/sigs/src/locate/favorite_media.rs
++++ b/crates/sigs/src/locate/favorite_media.rs
+@@ -8,7 +8,7 @@ use iced_x86::{
+    Register,
+ };
+ 
+-mod flow;
++pub(super) mod flow;
+ 
+ use self::flow::{
+    Abi,
+@@ -72,6 +72,8 @@ pub struct FavoriteMedia {
+    pub embed_animated_call: usize,
+    pub animated_test:       AnimatedTest,
+    pub render:              usize,
++   /// One more byte flag before the final context pointer on SysV.
++   pub extra_flag:          bool,
+    pub clickable:           usize,
+    pub click_flag:          ClickFlag,
+    pub animation:           usize,
+@@ -327,7 +329,7 @@ pub fn favorite_media(ix: &Index<'_>) -> Found<FavoriteMedia> {
+    };
+    let (accessory, gif_format, animated) = accessory_selector(ix, abi)?;
+    let video = video_star(ix, abi, accessory, animated).ok();
+-   let render = attachment_renderer(ix, animation)?;
++   let (render, extra_flag) = attachment_renderer(ix, animation)?;
+    let poster = video
+       .as_ref()
+       .and_then(|video| poster_star(ix, abi, render, video).ok());
+@@ -352,6 +354,7 @@ pub fn favorite_media(ix: &Index<'_>) -> Found<FavoriteMedia> {
+          Err(()) => AnimatedTest::Extension,
+       },
+       render,
++      extra_flag,
+       clickable,
+       click_flag,
+       animation,
+@@ -479,7 +482,11 @@ fn shared_video_star(ix: &Index<'_>, abi: Abi, method: usize, tag: u32) -> Found
+       .one("video element id renders")?
+       .start;
+    let body = Body::at(ix, abi, render).ok_or("video render is unreadable")?;
+-   let flow = body.flow(ix);
++   let flow = if matches!(ix.isa, Isa::X86_64 { win64: false }) {
++      body.component_flow(ix, COMPONENT)
++   } else {
++      body.flow(ix)
++   };
+    let slots = ix.image.pointers_to(method);
+    let calls = flow
+       .calls
+@@ -573,7 +580,7 @@ fn video_parts(
+    let Some(Val::Field(COMPONENT, id)) = call.int(3) else {
+       return Err("video accessory id is not a field".to_owned());
+    };
+-   let (finish, children) = player_finish(body, flow, out)?;
++   let (finish, children, div_size) = player_finish(ix, body, flow, out)?;
+    let (src, size) = match props {
+       Some(props) => props,
+       None => media_args(flow, id)?,
+@@ -582,7 +589,7 @@ fn video_parts(
+       render,
+       finish,
+       children,
+-      div_size: div_size(ix, children)?,
++      div_size,
+       context,
+       no_accessory,
+       favorite: at_offset(favorite)?,
+@@ -642,7 +649,7 @@ fn media_args(flow: &Flow, id: i64) -> Found<(usize, usize)> {
+ /// The render's `into_any(out, root)` calls on its return slot each follow
+ /// a `children` call. The animated branch's pushes the accessory from the
+ /// selector's `out` slot; the player branch's never reads it.
+-fn player_finish(body: &Body, flow: &Flow, out: i64) -> Found<(usize, usize)> {
++fn player_finish(ix: &Index<'_>, body: &Body, flow: &Flow, out: i64) -> Found<(usize, usize, usize)> {
+    let mut player = Vec::new();
+    let mut animated = 0;
+    for (at, call) in flow.calls.iter().enumerate() {
+@@ -657,18 +664,16 @@ fn player_finish(body: &Body, flow: &Flow, out: i64) -> Found<(usize, usize)> {
+       };
+       if (earlier.index..last.index).any(|n| body.slot(n) == Some(out)) {
+          animated += 1;
+-      } else {
+-         player.push((body.code[call.index].ip(), last.target));
++      } else if let Some(children) = last.target && let Ok(size) = div_size(ix, children) {
++         // The empty-state early return also finishes a root, but has no
++         // children call doing the fixed-size Div move.
++         player.push((at_usize(body.code[call.index].ip())?, children, size));
+       }
+    }
+    if animated != 1 {
+       return Err(format!("{animated} animated video finishes"));
+    }
+-   let (finish, children) = crate::one("video player finish", &player)?;
+-   Ok((
+-      at_usize(finish)?,
+-      children.ok_or("video children call has no target")?,
+-   ))
++   crate::one("video player finish", &player)
+ }
+ 
+ /// `children` moves the root with one fixed-size copy, its length in the
+@@ -753,12 +758,11 @@ fn accessory_selector(ix: &Index<'_>, abi: Abi) -> Found<(usize, u8, usize)> {
+ /// Discord's attachment media renderer. Its thirteenth argument asks for
+ /// animated playback, the only route to the animated component that draws the
+ /// GIF star; without it every item becomes a plain image.
+-fn attachment_renderer(ix: &Index<'_>, animation: usize) -> Found<usize> {
+-   Ok(ix
+-      .literal(b"media-{}")
+-      .filter(|func| renderer_abi(ix, *func, animation))
+-      .one("attachment media renderer")?
+-      .start)
++fn attachment_renderer(ix: &Index<'_>, animation: usize) -> Found<(usize, bool)> {
++   let found = ix.literal(b"media-{}").iter().filter_map(|func| {
++      renderer_abi(ix, *func, animation).map(|extra| (func.start, extra))
++   }).collect::<Vec<_>>();
++   crate::one("attachment media renderer", &found)
+ }
+ 
+ /// The renderer's media wrapper takes `!playing` as its first byte argument:
+@@ -833,7 +837,7 @@ fn clickable_wrapper(ix: &Index<'_>, abi: Abi, render: usize) -> Found<(usize, C
+ /// The renderer takes seventeen arguments, three of them floats: it reads the
+ /// last from the stack, a byte from the thirteenth (the playback flag) and
+ /// tests the `MediaItem`'s optional animation.
+-fn renderer_abi(ix: &Index<'_>, func: Func<'_>, animation: usize) -> bool {
++fn renderer_abi(ix: &Index<'_>, func: Func<'_>, animation: usize) -> Option<bool> {
+    let (ints, play) = match ix.isa {
+       Isa::X86_64 { win64: true } => (17, 0x68),
+       _ => (14, 0x20),
+@@ -852,12 +856,17 @@ fn renderer_abi(ix: &Index<'_>, func: Func<'_>, animation: usize) -> bool {
+          reads_play |= at + offset == play && matches!(step.native, Native::X86(Mnemonic::Mov));
+       }
+    });
+-   reads_play
+-      && locate::stack_arity(ix, &func) == Some(ints)
+-      && steps.iter().any(|s| {
+-         matches!(s.op, Op::CmpMem { offset, size: 8, value: u64::MAX, .. }
+-            if usize::try_from(offset).ok() == Some(animation))
+-      })
++   if !reads_play || !steps.iter().any(|s| {
++      matches!(s.op, Op::CmpMem { offset, size: 8, value: u64::MAX, .. }
++         if usize::try_from(offset).ok() == Some(animation))
++   }) {
++      return None;
++   }
++   match locate::stack_arity(ix, &func)? {
++      n if n == ints => Some(false),
++      15 if matches!(ix.isa, Isa::X86_64 { win64: false }) => Some(true),
++      _ => None,
++   }
+ }
+ 
+ /// The selector `(out, window, metadata, id, format, allowed, selected,
+@@ -1091,6 +1100,8 @@ pub struct PosterStar {
+    /// overlay to the cover after naming it (a star added before them paints
+    /// under the image), else the naming call `(node, id, len)` itself.
+    pub cover:        usize,
++   /// A second poster branch adding the same play overlay to a different root.
++   pub other_cover:  Option<usize>,
+    /// `() -> node`, a fresh node.
+    pub node_new:     usize,
+    pub component:    PosterComponent,
+@@ -1214,8 +1225,10 @@ fn poster_star(ix: &Index<'_>, abi: Abi, render: usize, video: &VideoStar) -> Fo
+       .function(keyed)
+       .and_then(|f| f.calls().first().copied())
+       .ok_or("keyed component constructor makes no calls")?;
++   let (cover, other_cover) = play_cover(ix, abi, &body, &flow, shared)?;
+    Ok(PosterStar {
+-      cover: play_cover(ix, abi, &body, &flow, shared)?,
++      cover,
++      other_cover,
+       node_new: node_new(ix, render)?,
+       component: node_component(ix, abi, keyed)?,
+       push,
+@@ -1296,8 +1309,8 @@ fn video_builder_call(ix: &Index<'_>, body: &Body, flow: &Flow) -> Found<usize>
+ 
+ /// Where the renderer's cover gets its last child, see [`cover`]. 2.0.100825
+ /// builds the cover in a helper the renderer calls, which loads the id.
+-fn play_cover(ix: &Index<'_>, abi: Abi, body: &Body, flow: &Flow, shared: usize) -> Found<usize> {
+-   let inline = cover_id(ix, abi, flow, shared).and_then(|id| cover(body, flow, id));
++fn play_cover(ix: &Index<'_>, abi: Abi, body: &Body, flow: &Flow, shared: usize) -> Found<(usize, Option<usize>)> {
++   let inline = cover_id(ix, abi, flow, shared).and_then(|id| cover(body, flow, id)).map(|site| (site, None));
+    if inline.is_ok() {
+       return inline;
+    }
+@@ -1320,13 +1333,40 @@ fn play_cover(ix: &Index<'_>, abi: Abi, body: &Body, flow: &Flow, shared: usize)
+       .filter_map(|helper| {
+          let body = Body::at(ix, abi, helper)?;
+          let flow = body.flow(ix);
+-         cover(&body, &flow, cover_id(ix, abi, &flow, shared).ok()?).ok()
++         let site = cover(&body, &flow, cover_id(ix, abi, &flow, shared).ok()?).ok()?;
++         Some((helper, site))
+       })
+       .collect::<Vec<_>>();
+    if sites.is_empty() {
+       return inline;
+    }
+-   only(sites, "play cover helpers")
++   if sites.len() == 2 && matches!(ix.isa, Isa::X86_64 { win64: false }) {
++      // 101989 names both the cover and a nested hover group. Attach to
++      // the parent *after* its overlay: both poster paths add the overlay
++      // helper's return via the very same child operation it uses inside.
++      return super::one_decoded("play overlay", sites, |(helper, site)| {
++         let insn = ix.function(site).and_then(|f| decode(ix, f))
++            .and_then(|code| code.into_iter().find(|i| i.ip() == site as u64))
++            .ok_or("no overlay child instruction")?;
++         let child = flow::callee(ix, &insn).ok_or("no overlay child target")?;
++         let mut adds = flow.calls.windows(2).filter_map(|pair| {
++            let [make, add] = pair else { return None };
++            if make.target != Some(helper) || add.target != Some(child) { return None; }
++            let setup = &body.code[make.index + 1..add.index];
++            let [root, overlay] = setup else { return None };
++            (root.mnemonic() == Mnemonic::Mov && root.op0_register() == abi.reg(0)
++               && root.op1_kind() == OpKind::Memory && body.slot(make.index + 1).is_some()
++               && overlay.mnemonic() == Mnemonic::Mov && overlay.op0_register() == abi.reg(1)
++               && overlay.op1_register() == Register::RAX)
++               .then_some(body.code[add.index].ip())
++         });
++         match (adds.next(), adds.next(), adds.next()) {
++            (Some(one), Some(two), None) => Ok((at_usize(one)?, Some(at_usize(two)?))),
++            _ => Err("expected two poster overlay additions".into()),
++         }
++      });
++   }
++   only(sites, "play cover helpers").map(|(_, site)| (site, None))
+ }
+ 
+ const PLAY_COVER: &[u8] = b"attachment-play-cover";
+diff --git a/crates/sigs/src/locate/favorite_media/flow.rs b/crates/sigs/src/locate/favorite_media/flow.rs
+index e1195fa8..33d257c9 100644
+--- a/crates/sigs/src/locate/favorite_media/flow.rs
++++ b/crates/sigs/src/locate/favorite_media/flow.rs
+@@ -315,8 +315,80 @@ impl Body {
+ 
+    /// Follows values through the body in order. Control flow is not
+    /// merged: after a jump or return only callee-saved registers keep theirs.
+-   #[expect(clippy::too_many_lines, reason = "one pass over each instruction kind")]
+    pub fn flow(&self, ix: &Index<'_>) -> Flow {
++      self.track(ix, None)
++   }
++
++   pub(super) fn component_flow(&self, ix: &Index<'_>, arg: usize) -> Flow {
++      let before = self.aliases(ix, arg);
++      self.track(ix, Some((arg, &before)))
++   }
++
++   /// The renderer and layout engine reuse a saved register in a sibling block.
++   /// Track aliases on the actual control-flow edges. Each instruction
++   /// retains only copies present on every incoming path; back-edges can
++   /// therefore only remove bits after the first visit.
++   pub(in crate::locate) fn aliases(&self, ix: &Index<'_>, arg: usize) -> Vec<Option<u16>> {
++      // Cold panic blocks are often adjacent to live branch targets, with
++      // no trap between them. Prove the same non-returning stub at another
++      // site with a trap, and check it is a straight line ending in a call.
++      let diverges = self.code.windows(2).filter_map(|w| {
++         if w[1].mnemonic() != Mnemonic::Ud2 { return None; }
++         let target = callee(ix, &w[0])?;
++         let stub = ix.func(target).ok().filter(|f| f.size() <= 128)?;
++         let code = decode(ix, stub)?;
++         let (last, rest) = code.split_last()?;
++         (is_call(last) && rest.iter().all(|i| i.flow_control() == FlowControl::Next))
++            .then_some(target)
++      }).collect::<Vec<_>>();
++      let bit = |reg: Register| 1u16 << reg.full_register().number();
++      let preserved = self.abi.saved.iter().filter(|r| r.is_gpr64()).fold(0, |mask, &r| mask | bit(r));
++      let mut before = vec![None; self.code.len()];
++      let mut work = vec![(0usize, bit(self.abi.reg(arg)))];
++      let mut info = InstructionInfoFactory::new();
++      while let Some((mut n, mut mask)) = work.pop() {
++         while let Some(insn) = self.code.get(n) {
++            if let Some(old) = before[n] {
++               mask &= old;
++               if mask == old { break; }
++            }
++            before[n] = Some(mask);
++            if is_call(insn) {
++               if !diverges.is_empty() && callee(ix, insn).is_some_and(|at| diverges.contains(&at)) {
++                  break;
++               }
++               mask &= preserved;
++            } else {
++               let copy = insn.mnemonic() == Mnemonic::Mov
++                  && insn.op0_register().is_gpr64() && insn.op1_register().is_gpr64()
++                  && mask & bit(insn.op1_register()) != 0;
++               for used in info.info(insn).used_registers() {
++                  if used.register().is_gpr() && matches!(used.access(),
++                     OpAccess::Write | OpAccess::ReadWrite | OpAccess::CondWrite | OpAccess::ReadCondWrite)
++                  {
++                     mask &= !bit(used.register());
++                  }
++               }
++               if copy { mask |= bit(insn.op0_register()); }
++            }
++            match insn.flow_control() {
++               FlowControl::ConditionalBranch | FlowControl::UnconditionalBranch => {
++                  if let Ok(to) = self.code.binary_search_by_key(&insn.near_branch_target(), Instruction::ip) {
++                     work.push((to, mask));
++                  }
++                  if insn.flow_control() == FlowControl::UnconditionalBranch { break; }
++               },
++               FlowControl::Return | FlowControl::IndirectBranch | FlowControl::Exception => break,
++               _ => {},
++            }
++            n += 1;
++         }
++      }
++      before
++   }
++
++   #[expect(clippy::too_many_lines, reason = "one pass over each instruction kind")]
++   fn track(&self, ix: &Index<'_>, aliases: Option<(usize, &[Option<u16>])>) -> Flow {
+       let abi = self.abi;
+       let mut state = State::default();
+       for (n, &reg) in abi.regs.iter().enumerate() {
+@@ -330,6 +402,16 @@ impl Body {
+       let mut flow = Flow::default();
+       let mut info = InstructionInfoFactory::new();
+       for (n, insn) in self.code.iter().enumerate() {
++         if let Some((arg, before)) = aliases {
++            let mask = before[n].unwrap_or(0);
++            for &reg in abi.saved.iter().filter(|r| r.is_gpr64()) {
++               if mask & (1 << reg.number()) != 0 {
++                  state.regs.insert(reg, Val::Arg(arg));
++               } else if state.regs.get(&reg) == Some(&Val::Arg(arg)) {
++                  state.regs.remove(&reg);
++               }
++            }
++         }
+          let depth = self.depth.get(n).copied().flatten();
+          // A struct built in the frame is often filled through a register
+          // holding its address.
+diff --git a/crates/sigs/src/locate/folder_toggle.rs b/crates/sigs/src/locate/folder_toggle.rs
+index 406d3005..b2dcb321 100644
+--- a/crates/sigs/src/locate/folder_toggle.rs
++++ b/crates/sigs/src/locate/folder_toggle.rs
+@@ -172,6 +172,38 @@ fn sibling(ix: &Index<'_>, flip: usize) -> Found<usize> {
+    let callees = |func: &Func<'_>| func.calls().into_iter().collect::<BTreeSet<_>>();
+    let flips = callees(&ix.func(flip)?);
+    let first = ix.func(flip)?.call(0)?;
++   // On Linux the click is now a thin wrapper: invert `open` (dl),
++   // call set_open(store, id, !open), then report the old state. Neither
++   // the store nor the folder id may be changed before that first call.
++   if let [setter, report] = ix.func(flip)?.calls()[..]
++      && matches!(ix.isa, crate::index::Isa::X86_64 { win64: false })
++      && setter != report && first.callers().len() >= 2
++   {
++      let steps = ix.func(flip)?.steps();
++      let head = &steps[..steps.iter().position(|s| s.op == Op::Call(setter)).ok_or("folder setter call")?];
++      let mut state = 1u32 << 2;
++      let mut inverted = 0u32;
++      for step in head {
++         if step.writes & ((1 << 7) | (1 << 6)) != 0 {
++            return Err("folder flip changes the store or id".into());
++         }
++         let mut copied = 0;
++         let mut flipped = 0;
++         if let Op::Move { dst, src } = step.op {
++            copied = ((state >> src) & 1) << dst;
++            flipped = ((inverted >> src) & 1) << dst;
++         } else if matches!(step.native, Native::X86(Mnemonic::Xor))
++            && ix.image.read(step.at + usize::from(step.len) - 1, 1) == Some(&[1])
++         {
++            flipped = state & step.writes;
++         }
++         state = (state & !step.writes) | copied;
++         inverted = (inverted & !step.writes) | flipped;
++      }
++      if inverted & (1 << 2) != 0 {
++         return Ok(setter);
++      }
++   }
+    let found = first
+       .flat_callers()
+       .iter()
+diff --git a/crates/sigs/src/locate/gif_picker.rs b/crates/sigs/src/locate/gif_picker.rs
+index 21e129ba..9a58bdc6 100644
+--- a/crates/sigs/src/locate/gif_picker.rs
++++ b/crates/sigs/src/locate/gif_picker.rs
+@@ -391,11 +391,10 @@ pub fn gif_send(ix: &Index<'_>) -> Found<usize> {
+ ///
+ /// Discord keeps them for the session under the locale and media format
+ /// alone, and the read writes `u64::MAX` to `out` when nothing is cached. The
+-/// picker's constructor and `gif_shared` call it, the only client GIF op with
+-/// two callers that writes that miss.
++/// picker and `gif_shared` call it; 101989 adds a third caller.
+ pub fn gif_front_page(ix: &Index<'_>) -> Found<usize> {
+    ix.source("client/src/ops/gif_picker.rs")
+-      .filter(|func| func.callers().iter().count() == 2 && writes_miss(ix, func))
++      .filter(|func| matches!(func.callers().len(), 2 | 3) && writes_miss(ix, func))
+       .one("GIF front page cache read")
+       .map(|func| func.start)
+ }
+@@ -436,8 +435,9 @@ pub struct GifSearch {
+ /// The picker's searches.
+ ///
+ /// The constructor reading the front page also runs the change handler, and
+-/// the handler and `search` are the only callers of a task builder that loads
+-/// the vtable of an async block in the picker's file.
++/// the handler and `search` share the task builder of an async block in
++/// the picker's file. With two debounced callers, only the category search
++/// uses the no-delay niche, not the 250 ms debounce.
+ pub fn gif_search(ix: &Index<'_>) -> Found<GifSearch> {
+    let front = gif_front_page(ix)?;
+    let blocks = ix
+@@ -488,6 +488,29 @@ pub fn gif_search(ix: &Index<'_>) -> Found<GifSearch> {
+          {
+             let (query_changed, search) = if near.contains(&a) { (a, b) } else { (b, a) };
+             found.insert((search, query_changed, spawn.start));
++         } else if from.len() == 3 && matches!(ix.isa, crate::index::Isa::X86_64 { win64: false })
++            && spawns(&spawn)
++         {
++            let delay = |caller: usize| {
++               let steps = ix.func(caller).ok()?.steps();
++               let at = steps.iter().position(|step| step.op == Op::Call(spawn.start))?;
++               let reg = ix.isa.arg(2)?;
++               match steps[..at].iter().rev().find(|s| s.writes & (1 << reg) != 0)?.op {
++                  Op::Imm { value, .. } => Some(value),
++                  _ => None,
++               }
++            };
++            let mut search = None;
++            let mut changed = None;
++            let valid = from.iter().all(|&caller| match (near.contains(&caller), delay(caller)) {
++               (false, Some(0xffff_ffff)) => search.replace(caller).is_none(),
++               (true, Some(250_000_000)) => changed.replace(caller).is_none(),
++               (false, Some(250_000_000)) => true,
++               _ => false,
++            });
++            if let (true, Some(search), Some(changed)) = (valid, search, changed) {
++               found.insert((search, changed, spawn.start));
++            }
+          }
+       }
+    }
+diff --git a/crates/sigs/src/locate/gpui.rs b/crates/sigs/src/locate/gpui.rs
+--- a/crates/sigs/src/locate/gpui.rs
++++ b/crates/sigs/src/locate/gpui.rs
+@@ -257,7 +257,7 @@
+       switch_on_change,
+       switch_into_div,
+       alloc_or_oom,
+-   } = first_switch_row(ix)?;
++   } = first_switch_row(ix, div_new)?;
+ 
+    let after_btn = logs
+       .calls_at()
+@@ -493,13 +493,19 @@
+ /// description and `on_change` and turn it into a `Div`, in that order.
+ /// 2.0.101557 moved the Developer Mode row to a new component that builds no
+ /// `Switch`.
+-const SWITCH_ROWS: [&[u8]; 2] = [b"set-devmode", b"system-start-minimized"];
++const SWITCH_ROWS: [&[u8]; 5] = [
++   b"set-devmode",
++   b"system-start-minimized",
++   b"a11y-high-contrast",
++   b"a11y-desaturate",
++   b"overlay-enable",
++];
+ 
+ /// The first of [`SWITCH_ROWS`] that builds a `Switch`.
+-fn first_switch_row(ix: &Index<'_>) -> Found<SwitchRow> {
++fn first_switch_row(ix: &Index<'_>, div_new: usize) -> Found<SwitchRow> {
+    let mut why = Vec::new();
+    for needle in SWITCH_ROWS {
+-      match switch_row(ix, needle) {
++      match switch_row(ix, needle, div_new) {
+          Ok(row) => return Ok(row),
+          Err(err) => why.push(err),
+       }
+@@ -521,9 +527,8 @@
+ /// The `Switch` a settings row builds right after loading its id `needle`.
+ ///
+ /// Past `Switch::new`, the i18n lookups pass keys from the row's literal blob
+-/// and glue is short. The four calls left are the setters, which a row that
+-/// builds no `Switch` repeats or shares with `Switch::new`.
+-fn switch_row(ix: &Index<'_>, needle: &[u8]) -> Found<SwitchRow> {
++/// and glue is short. A row may apply a conditional setter after `on_change`.
++fn switch_row(ix: &Index<'_>, needle: &[u8], div_new: usize) -> Found<SwitchRow> {
+    let what = String::from_utf8_lossy(needle);
+    let (page, anchor, hit) = anchored(ix, needle)?;
+    let steps = page.steps();
+@@ -577,9 +582,26 @@
+       .iter()
+       .position(|&setter| boxes(setter).is_some())
+       .ok_or_else(|| format!("the {what} row sets no Switch::on_change"))?;
+-   let [switch_on_change, switch_into_div, ..] = later[on..] else {
+-      return Err(format!("the {what} row turns no Switch into a Div"));
+-   };
++   let switch_on_change = later[on];
++   let (_, size) = super::gpui_layout::handler_store(ix, switch_on_change)
++      .ok_or_else(|| format!("the {what} row has no Switch handler store"))?;
++   // 101989's high-contrast row can set an extra SharedString here. Its
++   // setter takes a third pointer, not supplied by the runtime. Require
++   // the converter to construct a Div and move an entire Switch into it.
++   let switch_into_div = later[on + 1..]
++      .iter()
++      .copied()
++      .take_while(|&at| at != switch_new)
++      .find(|&at| {
++         ix.func(at).is_ok_and(|func| {
++            if func.calls().first() != Some(&div_new) {
++               return false;
++            }
++            let steps = func.flat_steps();
++            super::copies(ix, &steps, &regs_of(ix, &steps)).iter().any(|copy| copy.len == size)
++         })
++      })
++      .ok_or_else(|| format!("the {what} row turns no Switch into a Div"))?;
+    let alloc_or_oom = alloc_or_oom(ix, switch_on_change)?;
+    let mut distinct = [switch_new, switch_label, switch_desc, switch_on_change, switch_into_div];
+    distinct.sort_unstable();
+diff --git a/crates/sigs/src/locate/hosted/slider.rs b/crates/sigs/src/locate/hosted/slider.rs
+index 26246117..0bcf7e84 100644
+--- a/crates/sigs/src/locate/hosted/slider.rs
++++ b/crates/sigs/src/locate/hosted/slider.rs
+@@ -37,7 +37,12 @@ use crate::{
+ 
+ /// Slider ids Discord passes `Slider::new` as literals. 101056 dropped
+ /// menu-saturation.
+-const ANCHORS: [&[u8]; 3] = [b"menu-saturation", b"image-crop-zoom", b"checkpoint-volume"];
++const ANCHORS: [&[u8]; 4] = [
++   b"menu-saturation",
++   b"image-crop-zoom",
++   b"checkpoint-volume",
++   b"clips-preview-seek",
++];
+ /// The tail of the state's type name (`leyline::slider::value::SliderState`
+ /// on 100825), which the functions holding one name.
+ const STATE: &[u8] = b"::SliderState";
+diff --git a/crates/sigs/src/locate/mana_theme.rs b/crates/sigs/src/locate/mana_theme.rs
+index ec69e8ca..d9068b3d 100644
+--- a/crates/sigs/src/locate/mana_theme.rs
++++ b/crates/sigs/src/locate/mana_theme.rs
+@@ -149,7 +149,7 @@ fn from_global(ix: &Index<'_>, global: Func<'_>, readers: &[usize]) -> Found<Man
+       return Err(format!("ManaTheme TypeId not found in {global:?}"));
+    }
+    let (set_global, drop_in_place, size) = locate_set_global(ix, &type_ids)?;
+-   let sync_theme = locate_sync_theme(ix, set_global)?;
++   let sync_theme = locate_sync_theme(ix, set_global, readers)?;
+    let sync_pool = locate_sync_pool(ix, set_global, sync_theme, readers)?;
+    let get_mut = locate_get_mut(ix)?;
+    let colors_size = decode_colors_size(ix, get_mut)?;
+@@ -931,7 +931,7 @@ fn decode_drop_layout(
+ /// `App::set_global::<ManaTheme>` invokes immediately afterwards to rebuild
+ /// Discord's GPUI component `Theme` global (colors, fonts, shadows) from the
+ /// newly installed `ManaTheme`.
+-fn locate_sync_theme(ix: &Index<'_>, set_global: usize) -> Found<usize> {
++fn locate_sync_theme(ix: &Index<'_>, set_global: usize, readers: &[usize]) -> Found<usize> {
+    let func = ix.func(set_global)?;
+    let shadow_loaders: Vec<usize> = ix
+       .literal(b"shadow-low")
+@@ -941,8 +941,19 @@ fn locate_sync_theme(ix: &Index<'_>, set_global: usize) -> Found<usize> {
+    let mut next_callees = Vec::new();
+    for caller in func.callers() {
+       let calls = caller.calls();
+-      for pair in calls.windows(2) {
+-         if pair[0] == set_global && shadow_loaders.binary_search(&pair[1]).is_ok() {
++      for pair in calls.windows(2).filter(|pair| pair[0] == set_global) {
++         // The compiled theme no longer names the shadows. The sync still
++         // starts by reading ManaTheme from the App, and the next call must
++         // independently resolve as the pool sync.
++         if shadow_loaders.binary_search(&pair[1]).is_ok()
++            || ix.func(pair[1]).is_ok_and(|sync| {
++               sync.callers().len() > 1 && sync.calls().first().is_some_and(|&first| {
++                  readers.contains(&first) || ix.func(first).is_ok_and(|accessor| {
++                     accessor.calls().iter().any(|call| readers.contains(call))
++                  })
++               })
++            })
++         {
+             next_callees.push(pair[1]);
+          }
+       }
+@@ -1702,6 +1713,54 @@ fn layout_confirmed(
+       fields == wgsl || fields == metal
+    });
+    source || reflects_layout(ix, reflected) || super::metallib::reflects(ix.image, reflected)
++      || spirv_layout(ix, header, reflected)
++}
++
++/// Linux ships compiled GPUI shaders without debug names. Match a vertex
++/// entry point, the complete struct, and its runtime array in the same
++/// SPIR-V module. Never infer the fields from the scene stride alone.
++fn spirv_layout(ix: &Index<'_>, header: &[u8], fields: &[(&[u8], u32)]) -> bool {
++   let (entry, stride) = match header {
++      b"struct Quad {" => (b"vs_quad\0".as_slice(), 160),
++      b"struct Shadow {" => (b"vs_shadow\0".as_slice(), 112),
++      _ => return false,
++   };
++   ix.text(&0x0723_0203u32.to_le_bytes()).into_iter().any(|base| {
++      let Some(module) = ix.image.read(base, 0x10000) else { return false };
++      let word = |at: usize| u32::from_le_bytes(module[at..at + 4].try_into().unwrap());
++      if word(4) >> 16 != 1 || word(16) != 0 { return false; }
++      let mut vertex = false;
++      let mut members = std::collections::HashMap::<u32, Vec<(u32, u32)>>::new();
++      let mut strides = Vec::new();
++      let mut types = Vec::new();
++      let mut at = 20;
++      while at + 4 <= module.len() {
++         let instruction = word(at);
++         let count = (instruction >> 16) as usize;
++         let end = at + count * 4;
++         if count == 0 || end > module.len() { return false; }
++         let arg = |n: usize| word(at + n * 4);
++         match (instruction & 0xffff, count) {
++            (15, 4..) if arg(1) == 0 => vertex |= module[at + 12..end].starts_with(entry),
++            (72, 5) if arg(3) == 35 => members.entry(arg(1)).or_default().push((arg(2), arg(4))),
++            (71, 4) if arg(2) == 6 && arg(3) == stride => strides.push(arg(1)),
++            (30, n) if vertex && n == fields.len() + 2 => {
++               if members.get(&arg(1)).is_some_and(|offsets| {
++                  offsets.len() == fields.len() && fields.iter().enumerate().all(|(i, &(_, offset))| {
++                     offsets.contains(&(i as u32, offset))
++                  })
++               }) {
++                  types.push(arg(1));
++               }
++            },
++            (29, 3) if strides.contains(&arg(1)) && types.contains(&arg(2)) => return true,
++            (54, _) => break, // OpFunction ends the declarations.
++            _ => {},
++         }
++         at = end;
++      }
++      false
++   })
+ }
+ 
+ /// Finds a struct's `$Element` member list in a DXBC `RDEF` chunk, whose
+diff --git a/crates/sigs/src/locate/menu.rs b/crates/sigs/src/locate/menu.rs
+index 185868f9..bf0eeb37 100644
+--- a/crates/sigs/src/locate/menu.rs
++++ b/crates/sigs/src/locate/menu.rs
+@@ -1254,7 +1254,32 @@ pub fn target_menus(ix: &Index<'_>, item_size: usize) -> Found<TargetMenus> {
+       return Err("target context menus are not on Linux arm64 yet".to_owned());
+    }
+    let menu = |what: &str, ids: &[&[u8]]| {
+-      let build = target_menu(ix, what, ids)?;
++      let mut build = target_menu(ix, what, ids)?;
++      // The user menu now builds a model, then its sole caller turns the
++      // model into rows. Hook that caller so both phases run in scope. The
++      // second SysV word must still be the same unmodified user id.
++      if what == "user" && matches!(ix.isa, crate::index::Isa::X86_64 { win64: false })
++         && let Ok(parent) = ix.func(build)?.callers().one("user menu wrapper")
++         && crate::locate::stack_arity(ix, &parent) == Some(7)
++         && parent.calls().windows(3).any(|calls| {
++            calls[0] == build && ix.func(calls[2]).is_ok_and(|f| {
++               f.head(MENU_HEAD).iter().any(|s| matches!(s.op,
++                  Op::Imm { value, .. } if usize::try_from(value) == Ok(item_size)))
++            })
++         })
++      {
++         let id = ix.isa.slot_arg(0).ok_or("no user id argument")?;
++         let mut forwarded = false;
++         flow::follow(ix.isa, &parent.steps(), id, |step, holds| {
++            if step.op == Op::Call(build) {
++               forwarded = holds(id);
++            }
++         });
++         if forwarded {
++            crate::locate::hookable(ix, parent.start)?;
++            build = parent.start;
++         }
++      }
+       match menu_rows(ix, build, item_size) {
+          Ok(rows) => {
+             Ok(TargetMenu {
+diff --git a/crates/sigs/src/locate/paint.rs b/crates/sigs/src/locate/paint.rs
+index 20aa7a17..d7903097 100644
+--- a/crates/sigs/src/locate/paint.rs
++++ b/crates/sigs/src/locate/paint.rs
+@@ -140,6 +140,9 @@ pub fn paints(ix: &Index<'_>) -> Found<Paints> {
+          Some((inserts, crate::one("paint_glyph", &glyph).ok()?))
+       })
+       .collect::<Vec<_>>();
++   if found.is_empty() && matches!(ix.isa, crate::index::Isa::X86_64 { win64: false }) {
++      return tagged_paints(ix, image, corners);
++   }
+    let [(ref inserts, glyph)] = found[..] else {
+       return Err(format!(
+          "paint_image and paint_glyph share {} inserts",
+@@ -187,6 +190,61 @@ pub fn paints(ix: &Index<'_>) -> Found<Paints> {
+    })
+ }
+ 
++/// New Linux builds lower `Scene::insert` to a single function taking a
++/// tagged primitive. Bind a tag to its stack address and the call using it,
++/// not just a constant found somewhere in the painter.
++fn tagged_calls(steps: &[Step], tag: u64) -> impl Iterator<Item = usize> + '_ {
++   steps.windows(4).filter_map(move |w| {
++      let Op::Store { value: crate::index::Value::Imm(t), base: 4, offset, size: 8 } = w[0].op else {
++         return None;
++      };
++      if t != tag || w[1].op != (Op::Offset { reg: 6, base: 4, offset }) {
++         return None;
++      }
++      match (w[2].op, w[3].op) {
++         (Op::Call(call), _) | (Op::Move { dst: 7, .. }, Op::Call(call)) => Some(call),
++         _ => None,
++      }
++   })
++}
++
++fn tagged_paints(ix: &Index<'_>, image: Func<'_>, corners: usize) -> Found<Paints> {
++   let insert = only(tagged_calls(&image.steps(), 8).collect(), "image scene insert")?;
++   let mut glyphs = Vec::new();
++   let mut icons = Vec::new();
++   let mut quads = Vec::new();
++   for func in ix.func(insert)?.callers().iter() {
++      let steps = func.steps();
++      // Glyphs and SVGs insert monochrome sprites. Only the icon painter
++      // emits two and receives its color after the transform.
++      let sprites = tagged_calls(&steps, 6).filter(|&to| to == insert).count();
++      if sprites > 0 && kept(ix, func, 1, 24) && kept(ix, func, 2, 24) {
++         match (sprites, subject(ix, &steps, "sprite color")) {
++            (1, Ok(3)) => glyphs.push(*func),
++            (2, Ok(7)) if super::stack_arity(ix, func) == Some(9) => icons.push(*func),
++            _ => {},
++         }
++      }
++      if reads(ix, &steps, 1) != (0, false)
++         && (2..8).all(|n| reads(ix, &steps, n) == (0, false))
++         && let Ok(shape) = quad_shape(ix, func, ix.isa.arg(1).ok_or("no quad argument")?)
++      {
++         quads.push((*func, shape));
++      }
++   }
++   let glyph = crate::one("tagged glyph", &glyphs)?;
++   let svg = crate::one("tagged SVG", &icons)?;
++   let (quad, shape) = crate::one("tagged quad", &quads)?;
++   for func in [&glyph, &image, &quad] {
++      passes_on(ix, func)?;
++   }
++   super::passes_words(ix, &svg, 9)?;
++   Ok(Paints {
++      glyph: glyph.start, image: image.start, svg: svg.start, quad: quad.start,
++      subject: [3, corners, 7, 1], shape,
++   })
++}
++
+ /// The pointer a rule changes in a paint function: the one argument through
+ /// which it, or a function it hands it to, reads exactly the 16 bytes of an
+ /// `Hsla` or a set of corners. Bounds and a matrix lead to more ([`reads`]).
+diff --git a/crates/sigs/src/locate/profile_roles.rs b/crates/sigs/src/locate/profile_roles.rs
+index b104aa73..d7c24290 100644
+--- a/crates/sigs/src/locate/profile_roles.rs
++++ b/crates/sigs/src/locate/profile_roles.rs
+@@ -334,7 +334,14 @@ fn always_skip(ix: &Index<'_>, guard: &Step) -> Found<CodePatch> {
+ /// the flag at the byte, select every role, and always select 2.
+ fn split_toggle(ix: &Index<'_>, label: &Func<'_>) -> Found<Vec<CodePatch>> {
+    let list = label.callers().one("profile roles list")?;
+-   let section = list.callers().one("profile roles section")?;
++   // The list is shared by two surfaces. Only one has the count helper
++   // and the matching no-toggle select in its caller.
++   super::one_decoded("profile roles section", list.callers().iter(), |section| {
++      section_toggle(ix, section)
++   })
++}
++
++fn section_toggle(ix: &Index<'_>, section: &Func<'_>) -> Found<Vec<CodePatch>> {
+    let mut found = Vec::new();
+    for caller in section.callers().iter() {
+       let steps = caller.flat_steps();
+diff --git a/crates/sigs/src/locate/profiles.rs b/crates/sigs/src/locate/profiles.rs
+index 73f75ae2..bda36415 100644
+--- a/crates/sigs/src/locate/profiles.rs
++++ b/crates/sigs/src/locate/profiles.rs
+@@ -247,6 +247,7 @@ pub fn friend_row(ix: &Index<'_>, dm: &rows::DmRow, layout: &GpuiLayout) -> Foun
+       .windows(2)
+       .rev()
+       .find_map(|pair| props_user(ix, pair, base))
++      .or_else(|| saved_friend(ix, &steps[..anchor], base))
+       .ok_or("friend_row props not found")?;
+    let call = (anchor..steps.len().min(anchor + 100))
+       .find(|&at| {
+@@ -275,6 +276,31 @@ fn div_push(ix: &Index<'_>, child: usize, div_size: usize) -> Option<usize> {
+    steps[..copy].iter().rev().find_map(rows::callee)
+ }
+ 
++/// Linux hashes the display string for the widget id now. The render
++/// saves the props pointer and its user id together at entry, then passes
++/// the saved id to the avatar builder and reloads the field later.
++fn saved_friend(ix: &Index<'_>, steps: &[Step], frame: Reg) -> Option<(usize, usize)> {
++   if !matches!(ix.isa, Isa::X86_64 { win64: false }) {
++      return None;
++   }
++   let props = ix.isa.arg(2)?;
++   let arg = ix.isa.arg(1)?;
++   steps[..steps.len().min(32)].windows(3).find_map(|w| {
++      let Op::Store { value: Value::Reg(p), base, offset: slot, size: 8 } = w[0].op else { return None };
++      let Op::Load { reg, base: owner, offset, size: 8 } = w[1].op else { return None };
++      let Op::Store { value: Value::Reg(id), base: stack, offset: saved, size: 8 } = w[2].op else { return None };
++      if p != props || owner != props || base != frame || stack != frame || id != reg
++         || offset < 0x100 || offset % 8 != 0 || slot == saved {
++         return None;
++      }
++      let passed = steps.windows(2).any(|w| {
++         w[0].op == Op::Load { reg: arg, base: frame, offset: saved, size: 8 }
++            && w[1].op == Op::Imm { reg: props, value: 0 }
++      });
++      passed.then_some((usize::try_from(slot).ok()?, usize::try_from(offset).ok()?))
++   })
++}
++
+ /// `(props_slot, user_offset)` from `mov reg, user_offset; add reg, [frame +
+ /// props_slot]`.
+ fn props_user(ix: &Index<'_>, pair: &[Step], frame: Reg) -> Option<(usize, usize)> {
+diff --git a/crates/sigs/src/locate/settings.rs b/crates/sigs/src/locate/settings.rs
+index 5db10a49..49a91ce2 100644
+--- a/crates/sigs/src/locate/settings.rs
++++ b/crates/sigs/src/locate/settings.rs
+@@ -345,8 +345,8 @@ pub enum SectionArgs {
+    Packed,
+ }
+ 
+-/// The one function that loads both the Privacy and Notifications pages'
+-/// loading ids, and the page byte it reads first.
++/// The function loading settings page placeholders, and its first page byte.
++/// 2.0.101989 keeps the Accessibility placeholder but dropped Privacy.
+ ///
+ /// The byte is read off `self` or a copy of it, at an offset a page byte sits
+ /// at. 2.0.100825 dropped `account-loading`, which this used to find it by
+@@ -356,7 +356,11 @@ pub fn settings_section(ix: &Index<'_>) -> Found<Section> {
+ 
+    let func = ix
+       .literal(b"privacy-loading")
+-      .one("settings page loading ids load")?;
++      .one("settings page loading ids load")
++      .or_else(|_| {
++         ix.literal(b"accessibility-loading")
++            .one("settings page loading ids load")
++      })?;
+    // The hidden return pointer takes the first argument register on x86-64
+    // and x8 on arm64, so `self` arrives second or first.
+    let this = ix.isa.slot_arg(0).ok_or("no self register")?;
+@@ -1062,6 +1066,24 @@ fn named<'a>(
+    (0..count).find(|&index| name_of(index) == Some(name.as_bytes()))
+ }
+ 
++/// Linux 2.0.101989 moved the store into a helper that reads the old page
++/// and writes the new discriminant through a saved copy of its first argument.
++fn stores_page(ix: &Index<'_>, callee: usize, offset: isize) -> bool {
++   let (Ok(func), Some(state)) = (ix.func(callee), ix.isa.arg(0)) else {
++      return false;
++   };
++   let mut read = false;
++   let mut stored = false;
++   flow::follow(ix.isa, &func.head(96), state, |step, holds| match step.op {
++      Op::Load { base, offset: at, .. } if at == offset && holds(base) => read = true,
++      Op::Store { base, offset: at, size: 1, .. } if read && at == offset && holds(base) => {
++         stored = true;
++      },
++      _ => {},
++   });
++   stored
++}
++
+ /// Settings' page-changed handler, `fn(state, cx)`.
+ ///
+ /// It is one of the functions that can panic in
+@@ -1084,8 +1106,10 @@ pub fn settings_page_changed(ix: &Index<'_>, page_offset: usize) -> Found<usize>
+          .iter()
+          .any(|step| matches!(step.op, Op::Load { offset: at, size: 1, .. } if at == offset))
+    };
+-   let stores =
+-      |step: &Step| matches!(step.op, Op::Store { offset: at, size: 1, .. } if at == offset);
++   let stores = |step: &Step| {
++      matches!(step.op, Op::Store { offset: at, size: 1, .. } if at == offset)
++         || matches!(step.op, Op::Call(callee) if stores_page(ix, callee, offset))
++   };
+    let found = ix
+       .source("settings/user/host/load.rs")
+       .into_iter()
+@@ -1102,7 +1126,7 @@ pub fn settings_page_changed(ix: &Index<'_>, page_offset: usize) -> Found<usize>
+                   steps[call.saturating_sub(REACH)..call].iter().any(stores)
+                })
+          });
+-         setters.count() >= SETTERS
++         setters.take(SETTERS).count() == SETTERS
+       })
+       .map(|handler| handler.start)
+       .collect::<Vec<_>>();
+@@ -1132,7 +1156,7 @@ pub fn settings_page_select(
+    page_offset: usize,
+    changed: usize,
+ ) -> Found<PageSelect> {
+-   // The store opens the setter on every build seen.
++   // The setter starts with a store or forwards state and page to its first call.
+    const HEAD: usize = 16;
+    // The select's call, compare and branch, and the setter's arguments.
+    const REACH: usize = 12;
+@@ -1147,10 +1171,15 @@ pub fn settings_page_select(
+       .callers()
+       .iter()
+       .filter(|func| {
+-         func.flat_steps().iter().take(HEAD).any(|step| {
++         let head = func.flat_steps();
++         head.iter().take(HEAD).any(|step| {
+             matches!(step.op, Op::Store { value: Value::Reg(value), base, offset: at, size: 1 }
+                if value == page && base == state && at == offset)
+-         })
++         }) || head
++            .iter()
++            .take(HEAD)
++            .find(|step| flow::calls(step) || step.writes & ((1 << state) | (1 << page)) != 0)
++            .is_some_and(|step| matches!(step.op, Op::Call(addr) if stores_page(ix, addr, offset)))
+       })
+       .map(|func| func.start)
+       .collect::<Vec<_>>();
+@@ -1630,7 +1659,17 @@ pub fn user_settings_set(ix: &Index<'_>) -> Found<usize> {
+       for (_, callee) in func.calls_at() {
+          *counts.entry(callee).or_default() += 1;
+       }
+-      if counts.values().copied().max().unwrap_or(0) >= REPEATS {
++      // Newer builds share more of the apply paths. Require both keys
++      // in the dispatch body when the old repetition signature is absent.
++      let repeated = counts.values().copied().max().unwrap_or(0);
++      let names_switch = || {
++         let loads = func.loads();
++         // The long game-activity key is compared in 16-byte SIMD chunks.
++         [b"status.show_curr".as_slice(), b"appearance.theme"].iter().all(|key| {
++            loads.iter().any(|&at| ix.image.read(at, key.len()) == Some(*key))
++         })
++      };
++      if repeated >= REPEATS || (repeated >= 30 && names_switch()) {
+          found.push(func.start);
+       }
+    }
+diff --git a/crates/sigs/src/locate/svg.rs b/crates/sigs/src/locate/svg.rs
+index 46536007..6ca56a45 100644
+--- a/crates/sigs/src/locate/svg.rs
++++ b/crates/sigs/src/locate/svg.rs
+@@ -61,12 +61,20 @@ pub fn svg_builders(ix: &Index<'_>) -> Found<SvgBuilders> {
+    let (Some(first), Some(second), Some(size_arg)) = (isa.arg(0), isa.arg(1), isa.arg(2)) else {
+       return Err("no argument registers".to_owned());
+    };
++   // The icon is also passed to a different widget as its first argument.
++   // Svg::path takes the path after the Svg, past the return slot.
+    let mut draws = ix
+       .text(BUNDLED_SVG)
+       .into_iter()
+       .flat_map(|anchor| ix.loads_of(anchor..anchor + 1))
+       .filter_map(|(site, _)| Some((ix.function(site)?, site)))
+       .collect::<Vec<_>>();
++   if draws.len() > 1 {
++      draws.retain(|(func, site)| {
++         matches!(op::decode_head(ix.image, isa, *site, func.end, 1).first().map(|s| s.op),
++            Some(Op::Addr { reg, .. }) if Some(reg) == isa.slot_arg(1))
++      });
++   }
+    draws.dedup_by_key(|(func, _)| func.start);
+    let (func, load) = one("bundled SVG draw", &draws)?;
+    // macOS arm64 sets up a call's return slot and arguments in outlined stubs,
+@@ -116,11 +124,10 @@ pub fn svg_builders(ix: &Index<'_>) -> Found<SvgBuilders> {
+       .ok_or("Svg style box not found")?;
+    // ELF arm64 builds call it from an outlined stub, and ELF builds place
+    // their unwind landing pads after the `ret`.
+-   let flat = func.flat_steps();
+-   let body = flat
++   let body = steps
+       .iter()
+       .position(|step| step.op == Op::Ret)
+-      .map_or(&flat[..], |ret| &flat[..ret]);
++      .map_or(&steps[..], |ret| &steps[..ret]);
+    let mut writes_ret = Vec::new();
+    flow::follow(isa, body, isa.sret(), |step, holds| {
+       if let Op::Call(callee) = step.op
+@@ -171,7 +178,7 @@ pub fn asset_load(ix: &Index<'_>) -> Found<usize> {
+          .filter(|_| (3..=200).contains(&len) && index < 100_000)?;
+       path
+          .iter()
+-         .all(|byte| byte.is_ascii_alphanumeric() || b"/._-".contains(byte))
++         .all(|byte| byte.is_ascii_alphanumeric() || b"/._-:".contains(byte))
+          .then_some(())
+    };
+    let mut slots = ix

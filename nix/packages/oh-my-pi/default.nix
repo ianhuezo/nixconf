@@ -12,13 +12,13 @@
 }:
 stdenv.mkDerivation rec {
   pname = "oh-my-pi";
-  version = "18.0.11";
+  version = "19.8.4";
 
   # Upstream ships a bare Bun-compiled executable, not an archive, so this is
   # fetchurl rather than fetchzip as in pi-coding-agent.
   src = fetchurl {
     url = "https://github.com/can1357/oh-my-pi/releases/download/v${version}/omp-linux-x64";
-    hash = "sha256-YFRGCynputXrp4M28pHhl5wvoKXNlvwtkq/WZsxoHSY=";
+    hash = "sha256-uY1eBwPv151H+f1u4SSRd6JGFHApfRx4JqjbvA4kFho=";
   };
 
   nativeBuildInputs = [

@@ -32,6 +32,7 @@ in
     ./modules/voice-clone
     ./modules/ollama
     ./modules/stocks
+    ./modules/sunbird
   ];
 
   # Home Manager needs a bit of information about you and the paths it should
@@ -91,6 +92,10 @@ in
   };
 
   modules.stocks = {
+    enable = true;
+  };
+
+  modules.sunbird = {
     enable = true;
   };
 
