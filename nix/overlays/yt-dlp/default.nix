@@ -6,12 +6,12 @@ final: prev: {
     # Keep patches/postPatch from the base package -- postPatch is what wires
     # deno in for JS challenges.
     yt-dlp = prev.python3Packages.yt-dlp.overrideAttrs (oldAttrs: rec {
-      version = "2026.08.19";
+      version = "2026.12.12";
       src = prev.fetchFromGitHub {
         owner = "yt-dlp";
         repo = "yt-dlp";
         rev = version;
-        hash = "sha256-BM5ZeGTmHq+1xH6G/zsuCtjLgYgfRA11ya0zIHK5p4g=";
+        hash = "sha256-5cO2Eoym8PiAx0fk77C59Yrlk2+YcVaSwNdH7OT4Vzg=";
       };
     });
   };
