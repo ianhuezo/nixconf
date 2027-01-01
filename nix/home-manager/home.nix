@@ -33,6 +33,7 @@ in
     ./modules/ollama
     ./modules/stocks
     ./modules/sunbird
+    ./modules/blender
   ];
 
   # Home Manager needs a bit of information about you and the paths it should
@@ -96,6 +97,10 @@ in
   };
 
   modules.sunbird = {
+    enable = true;
+  };
+
+  modules.blender = {
     enable = true;
   };
 

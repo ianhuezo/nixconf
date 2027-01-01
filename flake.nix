@@ -61,8 +61,14 @@
         ];
       };
       inherit (inputs.nix-colors.lib-contrib { inherit pkgs; }) gtkThemeFromScheme;
+      blenderMcp = pkgs.callPackage ./nix/packages/blender-mcp {
+        blenderMcpServer = pkgs.callPackage ./nix/packages/blender-mcp/server.nix { };
+      };
     in
     {
+      packages.${system} = {
+        blender-mcp = blenderMcp;
+      };
       legacyPackages.${system} = {
         gtkThemes = lib.mapAttrs (
           name: _:
