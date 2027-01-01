@@ -2,15 +2,14 @@
 # Choose which model the Spark pair serves. Runs on node1 (the head).
 #
 #   model-select.sh                 # interactive menu
-#   model-select.sh dsv41           # switch to DeepSeek V4.1 Flash 1017 EXL3 (current)
-#   model-select.sh deepseek        # switch to DeepSeek V4 Flash
+#   model-select.sh hy41            # switch to Hy4.1 Flash NVFP4 + FP8 Engram
 #   model-select.sh glm53exl3       # switch to GLM-5.3-Flash EXL3
 #   model-select.sh glm53           # switch to GLM-5.3-Flash NVFP4 (superseded)
 #   model-select.sh status          # what is up right now
 #   model-select.sh stop            # stop everything, serve nothing
 #   model-select.sh boot            # start whatever was last selected (systemd)
 #
-# Only one model is ever resident: each needs ~92-100 GiB per rank out of 121
+# Only one model is ever resident: each needs most of the available 121
 # GiB of unified memory, so switching is always stop-then-start, never both.
 #
 # SELECTION IS AN EXPLICIT FILE, not a Docker restart policy. The earlier design
@@ -34,17 +33,15 @@ WORKER_WAIT="${WORKER_WAIT:-300}"
 # name|label|selector|start script|stop script|served model name
 #
 # The selector says how to FIND a model's containers, because they are not all
-# launched the same way. DeepSeek and the NVFP4 GLM come up through `docker
-# compose`, so they carry a project label; the EXL3 GLM comes up through
-# upstream's plain `docker run`, which carries no label at all -- only a fixed
+# launched the same way. NVFP4 GLM uses a compose project label; Hy and
+# EXL3 GLM use plain `docker run`, which carries only a fixed
 # container name. Tagging the row rather than special-casing the lookup keeps
 # upstream's launcher unpatched, which matters because install.sh reinstalls it
 # from the repo on every run and would clobber any edit.
 MODELS=(
-  "deepseek|DeepSeek V4 Flash 0731|compose:dspark-recipe|$RECIPE_DIR/start-deepseek-v4-flash-dspark.sh|$RECIPE_DIR/stop-deepseek-v4-flash-dspark.sh|deepseek-v4-flash-dspark"
+  "hy41|Hy4.1 Flash NVFP4 + FP8 Engram|name:hy41-serve|$RECIPE_DIR/hy41/start-hy41.sh|$RECIPE_DIR/hy41/stop-hy41.sh|hy4.1-flash"
   "glm53|GLM-5.3-Flash NVFP4|compose:glm53|$RECIPE_DIR/glm53/start-glm53.sh|$RECIPE_DIR/glm53/stop-glm53.sh|glm-5.3-flash"
   "glm53exl3|GLM-5.3-Flash EXL3 4bpw + DFlash2|name:vllm_glm53|$RECIPE_DIR/glm53-exl3/start-glm53-exl3.sh|$RECIPE_DIR/glm53-exl3/stop-glm53-exl3.sh|glm-5.3-flash"
-  "dsv41|DeepSeek V4.1 Flash 1017 EXL3 2.75bpw|name:dsv41-serve|$RECIPE_DIR/dsv41/start-dsv41.sh|$RECIPE_DIR/dsv41/stop-dsv41.sh|DeepSeek-V4.1-Flash-1017-EXL3-Spark-TP2"
 )
 
 field() {
@@ -105,9 +102,7 @@ engine_healthy() {
   curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1
 }
 
-# Normalise the restart policy on whatever is actually running. The DeepSeek
-# compose file is vendored from upstream and still says unless-stopped; rather
-# than fork it, neutralise the policy after the fact on both ranks.
+# Only the pair's boot service and watchdog should restart ranks.
 disarm_restart() {
   local sel="$1" ids filter
   filter="$(filter_of "$sel")"

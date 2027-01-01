@@ -12,12 +12,9 @@ for host in "$NODE1" "$NODE2"; do
     ssh "$host" 'chmod +x ~/setup-fabric.sh ~/setup-hf-cli.sh'
 
     if ssh "$host" '[ -d ~/dspark-recipe ]'; then
-        scp -q "$DIR/env.dspark" "$host:~/dspark-recipe/.env.dspark"
-        scp -q "$DIR/patch-runtime.sh" "$DIR/lock-gpu-clock.sh" \
+        scp -q "$DIR/lock-gpu-clock.sh" \
             "$DIR/install-gpu-clock-service.sh" \
             "$DIR/dgx-spark-gpu-clock.service" "$host:~/dspark-recipe/"
-        scp -q "$DIR/patches/0006-reasoning-effort-three-levels.patch" \
-            "$host:~/dspark-recipe/patches/"
         # Hourly idle-shutdown. Install once per node with
         # sudo ~/dspark-recipe/install-idle-monitor.sh
         scp -q "$DIR/spark-idle-monitor.sh" "$DIR/spark-idle-monitor.service" \
@@ -27,7 +24,7 @@ for host in "$NODE1" "$NODE2"; do
         # sudo ~/dspark-recipe/install-drop-caches.sh
         scp -q "$DIR/spark-drop-caches" "$DIR/install-drop-caches.sh" \
             "$host:~/dspark-recipe/"
-        ssh "$host" 'chmod +x ~/dspark-recipe/patch-runtime.sh ~/dspark-recipe/lock-gpu-clock.sh ~/dspark-recipe/install-gpu-clock-service.sh ~/dspark-recipe/install-idle-monitor.sh ~/dspark-recipe/spark-idle-monitor.sh ~/dspark-recipe/install-drop-caches.sh'
+        ssh "$host" 'chmod +x ~/dspark-recipe/lock-gpu-clock.sh ~/dspark-recipe/install-gpu-clock-service.sh ~/dspark-recipe/install-idle-monitor.sh ~/dspark-recipe/spark-idle-monitor.sh ~/dspark-recipe/install-drop-caches.sh'
 
         # GLM-5.3-Flash lives in its own subdirectory so that `docker compose`
         # derives a distinct project name from it. Two compose files sharing a
@@ -52,13 +49,13 @@ for host in "$NODE1" "$NODE2"; do
             "$host:~/dspark-recipe/glm53/overlay-dflash2/dflash2/"
         ssh "$host" 'chmod +x ~/dspark-recipe/glm53/*.sh'
     else
-        echo "    (no ~/dspark-recipe yet, skipping .env.dspark)"
+        echo "    (no ~/dspark-recipe yet, skipping recipe files)"
     fi
 done
 
 echo "==> rewriting worker node-specific values on $NODE2"
 ssh "$NODE2" "sed -i 's/^NODE_RANK=0/NODE_RANK=1/; s/^HEADLESS=\$/HEADLESS=1/' \
-    ~/dspark-recipe/.env.dspark ~/dspark-recipe/glm53/.env.glm53 2>/dev/null || true"
+    ~/dspark-recipe/glm53/.env.glm53 2>/dev/null || true"
 
 # The selector orchestrates both ranks over ssh from the head; on the worker it
 # would try to drive the head as its own worker.
@@ -85,9 +82,10 @@ else
     echo "    (no ~/glm-5.3-flash-exl3-2x-spark yet; clone it and re-run to place .env)"
 fi
 
-echo "==> installing DeepSeek-V4.1 wrappers on the head ($NODE1)"
-ssh "$NODE1" 'mkdir -p ~/dspark-recipe/dsv41'
-scp -q "$DIR/dsv41/start-dsv41.sh" "$DIR/dsv41/stop-dsv41.sh" "$DIR/dsv41/fetch-engram.sh" "$NODE1:~/dspark-recipe/dsv41/"
-ssh "$NODE1" 'chmod +x ~/dspark-recipe/dsv41/*.sh'
+echo "==> installing Hy4.1 Flash on the head ($NODE1)"
+ssh "$NODE1" 'mkdir -p ~/dspark-recipe/hy41'
+scp -q "$DIR/hy41/start-hy41.sh" "$DIR/hy41/stop-hy41.sh" "$NODE1:~/dspark-recipe/hy41/"
+ssh "$NODE1" 'chmod +x ~/dspark-recipe/hy41/*.sh'
+echo "    Stage the checkpoint and image once with ~/dspark-recipe/hy41/start-hy41.sh --setup"
 
 echo "==> done"

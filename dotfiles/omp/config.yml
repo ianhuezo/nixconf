@@ -1,9 +1,9 @@
 modelRoles:
-  task: dgx-spark-glm-worker/glm-5.3-flash
-  smol: dgx-spark-glm-worker/glm-5.3-flash:low
-  slow: dgx-spark-glm/glm-5.3-flash:max
-  vision: dgx-spark-glm/glm-5.3-flash
-  default: dgx-spark-glm/glm-5.3-flash
+  task: dgx-spark-hy/hy4.1-flash
+  smol: dgx-spark-hy/hy4.1-flash:off
+  slow: dgx-spark-hy/hy4.1-flash:high
+  vision: dgx-spark-hy/hy4.1-flash
+  default: openai-codex/gpt-6.3-astra
 temperature: 0.4
 topP: 1
 symbolPreset: nerd

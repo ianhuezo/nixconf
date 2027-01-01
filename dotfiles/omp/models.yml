@@ -1,45 +1,43 @@
-# The Spark pair holds exactly one model at a time (~93-100 GiB per rank), so
+# The Spark pair holds exactly one model at a time, so
 # only one of the dgx-spark* provider families below answers at any moment.
 # Switch the cluster with `model-select.sh` on node1, then point modelRoles at
 # the matching family here. Same baseUrl either way -- both serve on :8888.
 providers:
-  dgx-spark:
+  # Hy4.1 accepts only high or no_think in the chat template. Keep the
+  # parser and template in sync without sending OpenAI's effort names.
+  dgx-spark-hy:
     baseUrl: http://192.168.50.157:8888/v1
     api: openai-completions
     auth: none
-
     models:
-      - id: deepseek-v4-flash-dspark
-        name: DeepSeek V4 Flash 0731 (local, 2x GX10)
+      - id: hy4.1-flash
+        name: Tencent Hy4.1 Flash NVFP4 + FP8 Engram (local, 2x GX10)
         api: openai-completions
         reasoning: true
-        input: [text]
+        thinking:
+          mode: effort
+          efforts: [high]
+        compat:
+          supportsDeveloperRole: false
+          supportsReasoningEffort: false
+          reasoningDisableMode: omit
+          reasoningContentField: reasoning
+          extraBody:
+            chat_template_kwargs:
+              reasoning_effort: no_think
+          whenThinking:
+            extraBody:
+              chat_template_kwargs:
+                reasoning_effort: high
+              thinking_token_budget: 8192
+        input: [text, image]
         cost:
           input: 0
           output: 0
           cacheRead: 0
           cacheWrite: 0
         contextWindow: 262144
-        maxTokens: 65536
-
-  dgx-spark-worker:
-    baseUrl: http://192.168.50.157:8888/v1
-    api: openai-completions
-    auth: none
-
-    models:
-      - id: deepseek-v4-flash-dspark
-        name: DeepSeek V4 Flash 0731 (128K worker budget)
-        api: openai-completions
-        reasoning: true
-        input: [text]
-        cost:
-          input: 0
-          output: 0
-          cacheRead: 0
-          cacheWrite: 0
-        contextWindow: 131072
-        maxTokens: 16384
+        maxTokens: 32768
 
   # GLM-5.3-Flash: 320B total / 18B active, now served from the EXL3/TR3 4bpw
   # quant with the DFlash2 block-diffusion drafter (Entrpi recipe), replacing
@@ -134,68 +132,6 @@ providers:
         # minutes and receive unparseable output. The model self-terminates well
         # before 32768, so this is a safety net that never binds, not a budget.
         maxTokens: 32768
-
-  dgx-spark-dsv41:
-    baseUrl: http://192.168.50.157:8888/v1
-    api: openai-completions
-    auth: none
-
-    models:
-      - id: DeepSeek-V4.1-Flash-1017-EXL3-Spark-TP2
-        name: DeepSeek V4.1 Flash 1017 EXL3 2.75bpw vision (local, 2x GX10)
-        api: openai-completions
-        reasoning: true
-        input: [text, image]
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
-          effortMap:
-            minimal: low
-            low: low
-            medium: high
-            high: high
-            xhigh: xhigh
-            max: max
-        compat:
-          reasoningDisableMode: chat-template-thinking-false
-        cost:
-          input: 0
-          output: 0
-          cacheRead: 0
-          cacheWrite: 0
-        contextWindow: 262144
-        maxTokens: 65536
-
-  dgx-spark-dsv41-worker:
-    baseUrl: http://192.168.50.157:8888/v1
-    api: openai-completions
-    auth: none
-
-    models:
-      - id: DeepSeek-V4.1-Flash-1017-EXL3-Spark-TP2
-        name: DeepSeek V4.1 Flash 1017 EXL3 vision (subagent budget)
-        api: openai-completions
-        reasoning: true
-        input: [text, image]
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
-          effortMap:
-            minimal: low
-            low: low
-            medium: high
-            high: high
-            xhigh: xhigh
-            max: max
-        compat:
-          reasoningDisableMode: chat-template-thinking-false
-        cost:
-          input: 0
-          output: 0
-          cacheRead: 0
-          cacheWrite: 0
-        contextWindow: 262144
-        maxTokens: 65536
 
   macbook-vision:
     baseUrl: http://192.168.50.134:8080/v1
