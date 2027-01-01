@@ -155,7 +155,7 @@ in
           "$mod, F, exec, firefox"
           "$mod, K, exec, kitty"
           "$mod, S, exec, spotify"
-          "$mod, D, exec, vesktop"
+          "$mod, D, exec, sunbird"
           "$mod SHIFT, L, exec, hyprlock"
           "$mod SHIFT, S, exec, hyprshot -m region --output-folder /tmp/screenshots --filename \"screenshot_$(date +%Y%m%d_%H%M%S).png\""
           # "CTRL, TAB, overview:toggle"

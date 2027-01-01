@@ -4,7 +4,22 @@ Discord Phoenix (Discord's Rust desktop client) with Sunbird's loader,
 `libphoenix.so`, preloaded through `LD_PRELOAD`.
 
 `modules.sunbird.enable` installs `sunbird` (its desktop entry also handles
-`discord://` links) and centers the `com.discord.libdiscord` window in Hyprland.
+`discord://` links), centers the `com.discord.libdiscord` window in Hyprland, and
+creates Sunbird's `themes/` folder. Quickshell's `services/Sunbird.qml` writes the
+`Desktop` theme (`themes/desktop.theme.css`) from the palette whenever a theme
+loads, the same way Kitty and Mako get their colors, so Super+T theme switches
+reach Discord live. Sunbird polls the file's mtime. It must be a real file:
+Sunbird rejects theme symlinks that leave its folder. Phoenix ignores
+`XDG_DATA_HOME`. `themes.json` is only written when missing, so a theme picked
+in Sunbird's settings stays picked. Themes only show while the **Desktop Themes**
+plugin is on (installed from Sunbird's plugin catalog in Discord settings).
+Without it, the log says `themes: no theme plugin is on`. Sunbird logs to stderr
+only, so launch with `sunbird 2>log` to see it. Sunbird reads only the color variables
+(`--bg-*`, `--text-*`, `--accent`, `--ui-border-color`). Component CSS and
+`@import` from Vencord themes don't apply.
+
+The wrapper passes `--secrets file`, so the login persists without a keyring: the
+token is kept unencrypted in `~/.local/share/discord-phoenix/secrets.json` (0600).
 
 | File | Purpose |
 | --- | --- |
@@ -13,6 +28,8 @@ Discord Phoenix (Discord's Rust desktop client) with Sunbird's loader,
 | `phoenix-ui.patch` | UI locators for Discord builds newer than Sunbird's pin |
 | `phoenix-runtime.patch`, `native-access.patch` | Loader and runtime fixes on top of Sunbird |
 | `match-ui.sh` | Body of `sunbird-match` |
+| `update.sh` | Body of `sunbird-update` |
+| `auto-update.sh` | Body of the `sunbird-update` timer |
 
 ## How it builds
 
@@ -35,9 +52,32 @@ Discord Phoenix (Discord's Rust desktop client) with Sunbird's loader,
 
 Discord Phoenix builds expire after about 14 days.
 
-1. **Discord**: set `pin.version`, then `pin.sha256` from
-   `nix-prefetch-url <url>`.
-2. **Check the UI locators** against the new build:
+The `sunbird-update` user timer does step 1 daily. It builds the new version into
+the `$XDG_STATE_HOME/nix/profiles/sunbird` profile, which `sunbird` launches, so
+reopening Sunbird picks it up without a rebuild. The profile keeps two versions.
+If a locator is lost or the build fails, it restores `pin`, keeps the current
+version and sends a notification. Both it and a rebuild run `sunbird-prewarm`,
+which scans a new Discord build ahead of time so its first launch skips the 14 s
+locator scan (cached in `locators.json`). A rebuild sets the profile to `package.nix`'s
+version.
+
+```sh
+systemctl --user start sunbird-update
+journalctl --user -u sunbird-update
+nix-env -p "$XDG_STATE_HOME/nix/profiles/sunbird" --rollback
+```
+
+1. **Discord**: run the updater, then rebuild.
+
+   ```sh
+   nix run /etc/nixos#nixosConfigurations.joyboy.config.home-manager.users.ianh.modules.sunbird.package.update
+   ```
+
+   It checks every Sunbird locator against the latest stable build and bumps
+   `pin` only if none that work in the pinned build are lost. `Error: 5 locators
+   missed this build` is normal: those 5 already miss in 2.0.101989.
+2. **If it refuses**, set `pin.version` and `pin.sha256` by hand, then use
+   `match` to fix `phoenix-ui.patch` for the new build:
 
    ```sh
    nix run /etc/nixos#nixosConfigurations.joyboy.config.home-manager.users.ianh.modules.sunbird.package.match

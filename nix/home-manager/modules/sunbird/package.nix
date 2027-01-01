@@ -10,6 +10,9 @@
   writeShellApplication,
   coreutils,
   gnugrep,
+  gnused,
+  gnutar,
+  jq,
   brotli,
   autoPatchelfHook,
   addDriverRunpath,
@@ -89,9 +92,9 @@ let
   sigscan = crate "sigscan";
   supported = (lib.importJSON "${sunbird}/web/discord.json").distros.linux-x86_64;
   pin = rec {
-    version = "2.0.101989";
+    version = "2.0.102204";
     url = "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/${version}/full.distro";
-    sha256 = "8db3777b002af772e2d6240ce61cb8360a52ab2f3bd8ba2e8caeed51e3862a6e";
+    sha256 = "5c07dec9a82f8b5510b1d90e95fb71ce053b2c0067a0a7b23f3b4768f601a46b";
   };
   distro =
     build:
@@ -171,6 +174,7 @@ stdenv.mkDerivation {
     install -Dm644 ${sunbird}/crates/ui-desktop/src/tools.sunbird.Sunbird.png \
       $out/share/icons/hicolor/64x64/apps/tools.sunbird.Sunbird.png
     makeWrapper $out/opt/discord-phoenix/bin/discord-phoenix $out/bin/sunbird \
+      --add-flags "--secrets file" \
       --prefix LD_PRELOAD : ${loader}/lib/libphoenix.so \
       --prefix LD_LIBRARY_PATH : ${
         lib.makeLibraryPath [
@@ -208,6 +212,26 @@ stdenv.mkDerivation {
       old=${executable supported}
       new=${executable pin}
       ${builtins.readFile ./match-ui.sh}
+    '';
+  };
+
+  passthru.update = writeShellApplication {
+    name = "sunbird-update";
+    runtimeInputs = [
+      brotli
+      coreutils
+      curl
+      gnugrep
+      gnused
+      gnutar
+      jq
+      sigscan
+    ];
+    text = ''
+      old=${executable pin}
+      old_version=${pin.version}
+      old_sha256=${pin.sha256}
+      ${builtins.readFile ./update.sh}
     '';
   };
 
