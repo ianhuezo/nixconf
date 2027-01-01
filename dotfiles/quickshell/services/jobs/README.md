@@ -125,7 +125,7 @@ Jobs can depend on other jobs. A dependent job will wait until its dependency co
 // Queue first job
 const job1 = Jobs.JobManager.enqueueJob(
     "GenerateAIColor",
-    [wallpaperPath, true],
+    [wallpaperPath, "omp"],
     "color-gen",
     null
 );

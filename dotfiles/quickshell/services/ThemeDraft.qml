@@ -6,7 +6,9 @@ import QtQuick
 Singleton {
     id: root
     readonly property string dir: "/tmp/theme-wizard"
-    readonly property var keys: ["imagePath", "variants", "chosen", "step", "savedPath", "splashQueries", "splashPicks", "splashChosen", "stickerTags", "stickerPicks", "pixelPicks", "iconChosen", "crop"]
+    readonly property var keys: ["backend", "imagePath", "variants", "chosen", "step", "savedPath", "splashQueries", "splashPicks", "splashChosen", "stickerTags", "stickerPicks", "pixelPicks", "iconChosen", "crop"]
+    property string backend: "claude"
+    readonly property bool busy: generating || searching || stickerSearching || pixelDrawing
     property string imagePath: ""
     property var variants: []
     property var splashQueries: []
@@ -51,6 +53,7 @@ Singleton {
         file.setText(JSON.stringify(draft));
     }
 
+    onBackendChanged: Qt.callLater(save)
     onImagePathChanged: Qt.callLater(save)
     onVariantsChanged: Qt.callLater(save)
     onSplashQueriesChanged: Qt.callLater(save)

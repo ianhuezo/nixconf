@@ -1,0 +1,4 @@
+# A failed local request must not send the wallpaper to another provider.
+retry:
+  enabled: false
+  modelFallback: false

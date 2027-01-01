@@ -125,6 +125,7 @@ Singleton {
                 Hyprland.updateColors();
                 Neovim.updateColors();
                 Gtk.updateColors();
+                Sunbird.updateColors();
             });
             return true;
         } catch (error) {

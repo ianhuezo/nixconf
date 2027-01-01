@@ -10,7 +10,7 @@ IconButton {
     tooltip: "Click: generate the theme (3 palettes, splash art, workspace icons)" + "\n" + "Hold: generate, save and apply the first one"
     property string wallpaperPath: ""
     loading: ThemeDraft.generating
-    disabled: ThemeDraft.generating || !wallpaperPath
+    disabled: ThemeDraft.busy || !wallpaperPath
 
     pressHoldEnabled: true
     pressHoldDuration: 800
@@ -25,7 +25,7 @@ IconButton {
     stateActiveColor: Color.palette.base09
 
     function generate(full) {
-        const jobId = Jobs.JobManager.enqueueJob("GenerateAIColor", [wallpaperPath], "ai-color-gen", result => {
+        const jobId = Jobs.JobManager.enqueueJob("GenerateAIColor", [wallpaperPath, ThemeDraft.backend], "ai-color-gen", result => {
             ThemeDraft.generating = false;
             if (!result?.success)
                 return;
@@ -33,8 +33,13 @@ IconButton {
             ThemeDraft.chosen = 0;
             ThemeDraft.splashQueries = result.splashQueries;
             ThemeDraft.stickerTags = result.stickerTags;
-            if (full && result.crop)
-                ThemeDraft.crop = result.crop;
+            if (full) {
+                ThemeDraft.splashPicks = [];
+                ThemeDraft.stickerPicks = [];
+                ThemeDraft.pixelPicks = [];
+                if (result.crop)
+                    ThemeDraft.crop = result.crop;
+            }
         });
         if (jobId === -1)
             return;
@@ -51,7 +56,7 @@ IconButton {
     function search(mode, after, input) {
         const busy = { splash: "searching", sticker: "stickerSearching", pixel: "pixelDrawing" }[mode];
         ThemeDraft[busy] = true;
-        return Jobs.JobManager.enqueueJob("ArtSearch", [mode, input], mode + "-search", result => {
+        return Jobs.JobManager.enqueueJob("ArtSearch", [mode, input, ThemeDraft.backend], mode + "-search", result => {
             ThemeDraft[busy] = false;
             if (!result?.picks?.length)
                 return;

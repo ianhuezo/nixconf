@@ -70,7 +70,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: chipRow.width
             height: chipRow.height
-            readonly property Item current: chipRepeater.count ? chipRepeater.itemAt(ThemeDraft.step) : null
+            // Repeater.count can be set before itemAt(0) exists in an asynchronous Loader.
+            readonly property Item current: ready ? chipRepeater.itemAt(ThemeDraft.step) : null
             readonly property real toLeft: current?.x ?? 0
             readonly property real toRight: toLeft + (current?.width ?? 0)
             property real leftEdge: toLeft
@@ -105,7 +106,7 @@ Item {
             Component.onCompleted: Qt.callLater(() => ready = true)
 
             Behavior on leftEdge {
-                enabled: chips.ready
+                enabled: chips.ready && chips.rightEdge > 0
 
                 SpringAnimation {
                     id: leftSpring
@@ -116,7 +117,7 @@ Item {
             }
 
             Behavior on rightEdge {
-                enabled: chips.ready
+                enabled: chips.ready && chips.rightEdge > 0
 
                 SpringAnimation {
                     id: rightSpring
@@ -142,7 +143,7 @@ Item {
 
                     ChipText {
                         text: (index + 1) + "  " + modelData
-                        color: Color.palette.base04
+                        color: "white"
 
                         MouseArea {
                             anchors.fill: parent
@@ -153,44 +154,42 @@ Item {
                 }
             }
 
-            Row {
-                id: fillRow
+            // Mask the two colors once, rather than stacking two sets of antialiased glyphs.
+            Rectangle {
+                id: chipColors
+                anchors.fill: chipRow
                 visible: false
                 layer.enabled: true
-                spacing: chipRow.spacing
+                color: Color.palette.base04
 
-                Repeater {
-                    model: root.steps
+                Shape {
+                    anchors.fill: parent
 
-                    ChipText {
-                        text: (index + 1) + "  " + modelData
-                        color: Color.palette.base0D
+                    ShapePath {
+                        fillColor: Color.palette.base0D
+                        strokeWidth: -1
+
+                        PathPolyline {
+                            path: chips.wave
+                        }
                     }
                 }
             }
 
-            Shape {
-                id: waveMask
-                width: chips.width
-                height: chips.height
+            ShaderEffectSource {
+                id: chipMask
+                sourceItem: chipRow
+                hideSource: true
                 visible: false
-                layer.enabled: true
-
-                ShapePath {
-                    fillColor: "white"
-                    strokeWidth: -1
-
-                    PathPolyline {
-                        path: chips.wave
-                    }
-                }
             }
 
             MultiEffect {
-                anchors.fill: fillRow
-                source: fillRow
+                anchors.fill: chipRow
+                source: chipColors
                 maskEnabled: true
-                maskSource: waveMask
+                maskSource: chipMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1.0
             }
         }
 
@@ -310,13 +309,27 @@ Item {
                 onReleased: ThemeDraft.save()
             }
 
-            Text {
-                anchors.centerIn: parent
-                visible: !ThemeDraft.imagePath
-                text: "Pick a wallpaper to start"
-                color: Color.palette.base05
-                font.family: AppearanceConfig.font.ui
-                font.pixelSize: AppearanceConfig.font.size.md
+            Rectangle {
+                visible: ThemeDraft.step === 0
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 12
+                width: Math.min(parent.width - 32, wallpaperStatus.implicitWidth + 24)
+                height: wallpaperStatus.implicitHeight + 12
+                radius: height / 2
+                color: Qt.alpha(Color.palette.base00, 0.88)
+
+                Text {
+                    id: wallpaperStatus
+                    anchors.centerIn: parent
+                    width: parent.width - 24
+                    text: ThemeDraft.imagePath ? ThemeDraft.imagePath.split("/").pop() : "Choose an image from your files"
+                    elide: Text.ElideMiddle
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Color.palette.base05
+                    font.family: AppearanceConfig.font.ui
+                    font.pixelSize: AppearanceConfig.font.size.sm
+                }
             }
 
             Column {
@@ -449,7 +462,8 @@ Item {
                     }
                 }
 
-                Row {
+                Grid {
+                    columns: Math.max(6, Math.ceil(ThemeDraft.workspaceOptions.length / 2))
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 14
 
@@ -493,6 +507,7 @@ Item {
 
                 FolderButton {
                     id: folderButton
+                    disabled: ThemeDraft.busy
                     toolTipContainer: root
                     onOpened: flag => root.folderOpen(flag)
                     onPathAdded: path => ThemeDraft.pick(path)
@@ -512,8 +527,89 @@ Item {
                     toolTipContainer: root
                 }
 
-                Status {
-                    text: ThemeDraft.imagePath ? ThemeDraft.imagePath.split("/").pop() : "Choose an image from your files"
+                Rectangle {
+                    id: providers
+                    anchors.verticalCenter: parent.verticalCenter
+                    readonly property int segmentWidth: Math.ceil(providerMetrics.advanceWidth) + 20
+                    width: 2 * segmentWidth + 6
+                    height: 34
+                    radius: 9
+                    color: Color.palette.base01
+                    opacity: ThemeDraft.busy ? 0.6 : 1
+
+                    TextMetrics {
+                        id: providerMetrics
+                        text: "omp · Hy4.1"
+                        font.family: AppearanceConfig.font.ui
+                        font.pixelSize: AppearanceConfig.font.size.sm
+                    }
+
+                    component ProviderLabels: Row {
+                        required property color ink
+
+                        Repeater {
+                            model: ["Claude", providerMetrics.text]
+
+                            Text {
+                                required property string modelData
+                                width: providers.segmentWidth
+                                height: highlight.height
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                text: modelData
+                                font: providerMetrics.font
+                                color: parent.ink
+                            }
+                        }
+                    }
+
+                    ProviderLabels {
+                        x: 3
+                        y: 3
+                        ink: Color.palette.base05
+                    }
+
+                    Rectangle {
+                        id: highlight
+                        x: ThemeDraft.backend === "omp" ? providers.segmentWidth + 3 : 3
+                        y: 3
+                        width: providers.segmentWidth
+                        height: 28
+                        radius: 7
+                        color: Color.palette.base0D
+                        clip: true
+
+                        // Keep the text stationary as the highlight reveals the contrasting ink.
+                        ProviderLabels {
+                            x: 3 - highlight.x
+                            ink: Color.palette.base00
+                        }
+
+                        Behavior on x {
+                            NumberAnimation {
+                                duration: 320
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: AppearanceConfig.transitions.expressiveEffects
+                            }
+                        }
+                    }
+
+                    Row {
+                        anchors.centerIn: parent
+
+                        Repeater {
+                            model: ["claude", "omp"]
+
+                            MouseArea {
+                                required property string modelData
+                                width: providers.segmentWidth
+                                height: highlight.height
+                                enabled: !ThemeDraft.busy
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ThemeDraft.backend = modelData
+                            }
+                        }
+                    }
                 }
             }
 
@@ -528,7 +624,7 @@ Item {
                 }
 
                 Status {
-                    text: ThemeDraft.theme ? `${ThemeDraft.theme.name} (${ThemeDraft.theme.variant})` : ThemeDraft.generating ? "Claude is reading the wallpaper..." : "Generate the theme on the Wallpaper step"
+                    text: ThemeDraft.generating ? `${ThemeDraft.backend === "omp" ? "omp · Hy4.1" : "Claude"} is reading the wallpaper...` : ThemeDraft.theme ? `${ThemeDraft.theme.name} (${ThemeDraft.theme.variant})` : "Generate the theme on the Wallpaper step"
                 }
             }
 

@@ -1,4 +1,6 @@
 #!/bin/sh
+backend=$1
+shift
 mode=$1
 variant=$2
 colors=$3
@@ -58,11 +60,12 @@ else
   [ "$(wc -l < "$dir/candidates.jsonl")" -ge 4 ] || cp "$dir/all.jsonl" "$dir/candidates.jsonl"
   ask="The desktop theme is $variant with colours $colors, so prefer art whose brightness and colours fit it. Pick up to 4 that would look best as tall narrow splash art (about 1:3.7 portrait) beside a desktop: clean artwork of the subject, no text, watermarks, collages, screenshots or unrelated photos. For each give the point to centre the crop on (for a character, their face) as fractions of that image (cx, cy) and a zoom from 1 (full height) to 3."
 fi
-magick montage -font "$(fc-match -f '%{file}' sans)" -label '%t' -pointsize 28 $(jq -r .thumb "$dir/candidates.jsonl") -tile 5x -geometry 220x330+6+6 "$dir/sheet.jpg"
-picks=$(cd "$dir" && MAX_THINKING_TOKENS=0 TERM=dumb timeout 120 claude -p --model sonnet --tools Read --strict-mcp-config --add-dir "$dir" --output-format json \
-  --system-prompt "You pick artwork from numbered contact sheets and answer with JSON only." \
-  "Read $dir/sheet.jpg. Each image has its number under it; they were found for: $*. $ask Return ONLY a JSON array, best first: [{\"id\": 1, \"cx\": 0.5, \"cy\": 0.4, \"zoom\": 1.2}]" </dev/null \
-  | jq -r .result | awk '/^```/{f++; next} f==1 || !f' | tr -d '\n' | grep -o '\[.*\]' | jq -c --slurpfile c "$dir/candidates.jsonl" 'map(. as $p | ($c[] | select(.id == $p.id)) + $p)')
+[ -s "$dir/candidates.jsonl" ] || { echo '[]'; exit 0; }
+magick montage -font "$(fc-match -f '%{file}' sans)" -label '%t' -pointsize 28 $(jq -r .thumb "$dir/candidates.jsonl") -tile 5x -geometry 220x330+6+6 "$dir/sheet.jpg" || exit 1
+selection=$(MAX_THINKING_TOKENS=0 "$(dirname "$0")/ask_image.sh" "$backend" "$dir/sheet.jpg" \
+  "You pick artwork from numbered contact sheets and answer with JSON only." \
+  "Each image has its number under it; they were found for: $*. $ask Return ONLY a JSON array, best first: [{\"id\": 1, \"cx\": 0.5, \"cy\": 0.4, \"zoom\": 1.2}]" --model sonnet) || exit 1
+picks=$(printf '%s' "$selection" | jq -c --slurpfile c "$dir/candidates.jsonl" 'map(. as $p | $p + ($c[] | select(.id == ($p.id | tonumber))))') || exit 1
 [ "${picks:-[]}" = "[]" ] || find "$root" -mindepth 1 -maxdepth 1 ! -path "$dir" -exec rm -rf {} +
 [ "$mode" = sticker ] || { echo "$picks"; exit; }
 echo "$picks" | jq -c '.[]' | {

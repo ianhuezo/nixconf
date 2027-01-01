@@ -5,6 +5,8 @@ This is a very early setup of my desktop computer using nixos and hyprland/quick
 
 ### 2026-12-03: Theme wizard, theme switcher, music player and screenshots
 
+In Desktop Theme Wizard → Wallpaper, choose **Claude** or **omp · Hy4.1** before generating. The choice also applies to rerolls. Hy4.1 runs on the Spark pair; art searches still use online sources. Click Generate to preview, or hold to save and apply.
+
 https://github.com/user-attachments/assets/dd1dd2c0-871f-4cd4-922e-5e1c841de185
 
 ### 2025-10-29: AI color generator
